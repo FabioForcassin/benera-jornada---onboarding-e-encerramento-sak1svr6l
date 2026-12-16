@@ -76,17 +76,21 @@ const ABERTURA: { titulo: string; nota: string; codigos: string[] }[] = [
   { titulo: 'O que pode atrapalhar', nota: '', codigos: ['a04', 'a05', 'a06'] },
 ]
 
-const Logo = () => (
+const BrandBar = () => (
   <div className="brandbar">
-    <span className="mark" style={{ background: 'linear-gradient(160deg,#ff8b4d,#f36c22)' }}>
-      B
-    </span>
+    <img
+      src="https://benera-central-f167d.goskip.app/assets/logo-branco-B4mDqt_z.png"
+      alt="Benera"
+      style={{ height: 19, width: 'auto' }}
+    />
     <div>
-      <b>Benera</b>
-      <small>Remuneração &amp; Desenho Organizacional</small>
+      <small style={{ marginTop: 2 }}>Remuneração &amp; Desenho Organizacional</small>
     </div>
   </div>
 )
+
+// o formulario chama a marca em varios estados; um nome so mantem o JSX curto
+const Logo = BrandBar
 
 export default function Formulario() {
   const { token } = useParams<{ token: string }>()

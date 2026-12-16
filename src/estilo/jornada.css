@@ -34,7 +34,40 @@
   --ease: cubic-bezier(0.22, 0.9, 0.24, 1);
   color-scheme: dark;
 }
-
+/* Tema claro: as MESMAS variaveis da Benera Central, para o dono alternar como faz la.
+   O formulario publico e sempre claro (classe .pub) — ele nao depende do tema. */
+:root[data-theme='light'] {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #f4f2ec;
+  --surface-3: #e6e3da;
+  --line: #e7e4db;
+  --line-2: #d3cfc4;
+  --fg: #121214;
+  --muted: #5e5b55;
+  --faint: #75726b;
+  --accent-ink: #b4430a;
+  --accent-soft: #feeadd;
+  --ok: #14713f;
+  --ok-soft: #e0f3e8;
+  --warn: #805600;
+  --warn-soft: #fbf0d2;
+  --crit: #b3271a;
+  --crit-soft: #fce6e2;
+  color-scheme: light;
+}
+:root[data-theme='light'] .side {
+  background: #0a0a0b;
+}
+:root[data-theme='light'] .side .brand b {
+  color: #f5f3ee;
+}
+:root[data-theme='light'] .side .brand small {
+  color: #85827c;
+}
+:root[data-theme='light'] .top {
+  background: rgba(246, 245, 241, 0.92);
+}
 * {
   box-sizing: border-box;
 }
@@ -850,6 +883,16 @@ table.t tr:hover td {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+/* moldura da previa das paginas: o formulario roda dentro dela, sem sair do back-end */
+.previa {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+  max-height: 78vh;
+  overflow-y: auto;
+  background: #f7f6f2;
 }
 
 @media (max-width: 860px) {

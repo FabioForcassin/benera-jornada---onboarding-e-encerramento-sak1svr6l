@@ -52,6 +52,8 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
   const [novoInter, setNovoInter] = useState({ nome: '', email: '', cargo: '', papel: 'sponsor' })
   const [links, setLinks] = useState<{ nome: string; link: string; email: string }[]>([])
   const [copiado, setCopiado] = useState('')
+  const [sincronizando, setSincronizando] = useState(false)
+  const [msgSync, setMsgSync] = useState('')
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -68,10 +70,32 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
     }
   }, [])
 
-  useEffect(() => {
-    void carregar()
-  }, [carregar])
-
+  // Puxa os projetos da Benera Central. Leitura apenas: este sistema nunca escreve la.
+  const sincronizar = async () => {
+    setSincronizando(true)
+    setMsgSync('')
+    setErro('')
+    try {
+      const r = (await pb.send('/backend/v1/jornada/sincronizar-central', {
+        method: 'POST',
+      })) as {
+        total_na_central: number
+        criados: number
+        atualizados: number
+        inativados: number
+      }
+      setMsgSync(
+        `${r.total_na_central} projetos na Central · ${r.criados} novo${r.criados === 1 ? '' : 's'} · ${r.atualizados} atualizado${r.atualizados === 1 ? '' : 's'}${r.inativados ? ` · ${r.inativados} inativado${r.inativados === 1 ? '' : 's'}` : ''}`,
+      )
+      await carregar()
+    } catch {
+      setErro(
+        'Nao consegui falar com a Benera Central agora. Os projetos que ja estao aqui continuam funcionando.',
+      )
+    } finally {
+      setSincronizando(false)
+    }
+  }
   const abrirDetalhe = async (key: string) => {
     setSelecionado(key)
     setLinks([])
@@ -426,10 +450,19 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
           </p>
         </div>
         <span className="sp" />
+        <button className="btn" onClick={() => void sincronizar()} disabled={sincronizando}>
+          {sincronizando ? 'Puxando…' : 'Puxar da Central'}
+        </button>
         <button className="btn p" onClick={() => setNovo(true)}>
           Novo projeto
         </button>
       </div>
+
+      {msgSync && (
+        <div className="aviso ok" style={{ marginBottom: 12 }}>
+          {msgSync}
+        </div>
+      )}
 
       {erro && (
         <div className="aviso crit" style={{ marginBottom: 14 }}>

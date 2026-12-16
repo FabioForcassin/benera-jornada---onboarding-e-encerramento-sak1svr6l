@@ -1,11 +1,13 @@
 /* Casca do back-end: menu lateral, topo e a pagina da vez.
- * Mesma anatomia da Benera Central (menu fixo, migalha, area de conteudo) para o dono
- * nao reaprender navegacao a cada sistema novo. */
-import { type ReactNode } from 'react'
+ * Mesma anatomia da Benera Central (menu fixo, migalha, alternancia de tema, logo real)
+ * para o dono nao reaprender navegacao a cada sistema novo. */
+import { useEffect, useState, type ReactNode } from 'react'
 import pb from '@/lib/pocketbase/client'
+import { Logo } from '@/components/Logo'
 
 const ITENS: { id: string; nome: string; rota: string }[] = [
   { id: 'projetos', nome: 'Projetos', rota: '/projetos' },
+  { id: 'paginas', nome: 'Páginas', rota: '/paginas' },
   { id: 'painel', nome: 'Painel', rota: '/painel' },
   { id: 'instrumento', nome: 'Instrumento', rota: '/instrumento' },
 ]
@@ -24,15 +26,21 @@ export default function Casca({
   children: ReactNode
 }) {
   const u = pb.authStore.record as { name?: string; email?: string } | null
+  // tema lembrado entre visitas, como na Central
+  const [tema, setTema] = useState<'dark' | 'light'>(
+    (localStorage.getItem('bj-tema') as 'dark' | 'light') || 'dark',
+  )
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', tema)
+    localStorage.setItem('bj-tema', tema)
+  }, [tema])
+
   return (
     <div className="app">
       <aside className="side">
         <div className="brand">
-          <span className="mark">B</span>
-          <div>
-            <b>Benera Jornada</b>
-            <small>Onboarding &amp; encerramento</small>
-          </div>
+          <Logo altura={19} />
         </div>
         <nav>
           <div className="nsec">Operação</div>
@@ -67,6 +75,15 @@ export default function Casca({
             <span>/</span>
             <b>{titulo}</b>
           </div>
+          <span className="sp" />
+          <button
+            className="btn s g"
+            onClick={() => setTema(tema === 'dark' ? 'light' : 'dark')}
+            title={tema === 'dark' ? 'Mudar para claro' : 'Mudar para escuro'}
+            aria-label="Alternar tema"
+          >
+            {tema === 'dark' ? '☀︎' : '☾'}
+          </button>
         </header>
         <main className="page">{children}</main>
       </div>

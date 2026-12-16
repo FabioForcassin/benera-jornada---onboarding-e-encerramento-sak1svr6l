@@ -13,6 +13,7 @@ import Casca from '@/components/Casca'
 import Entrar from '@/pages/Entrar'
 import Formulario from '@/pages/Formulario'
 import Projetos from '@/pages/Projetos'
+import Paginas from '@/pages/Paginas'
 import Painel from '@/pages/Painel'
 import Instrumento from '@/pages/Instrumento'
 
@@ -21,9 +22,11 @@ function Sistema() {
   const [rota, setRota] = useState(
     window.location.pathname.startsWith('/painel')
       ? '/painel'
-      : window.location.pathname.startsWith('/instrumento')
-        ? '/instrumento'
-        : '/projetos',
+      : window.location.pathname.startsWith('/paginas')
+        ? '/paginas'
+        : window.location.pathname.startsWith('/instrumento')
+          ? '/instrumento'
+          : '/projetos',
   )
   const nav = useNavigate()
 
@@ -40,8 +43,21 @@ function Sistema() {
   if (!logado) return <Entrar aoEntrar={() => setLogado(true)} />
 
   const titulo =
-    rota === '/painel' ? 'Painel' : rota === '/instrumento' ? 'Instrumento' : 'Projetos'
-  const atual = rota === '/painel' ? 'painel' : rota === '/instrumento' ? 'instrumento' : 'projetos'
+    rota === '/paginas'
+      ? 'Páginas'
+      : rota === '/painel'
+        ? 'Painel'
+        : rota === '/instrumento'
+          ? 'Instrumento'
+          : 'Projetos'
+  const atual =
+    rota === '/paginas'
+      ? 'paginas'
+      : rota === '/painel'
+        ? 'painel'
+        : rota === '/instrumento'
+          ? 'instrumento'
+          : 'projetos'
 
   return (
     <Casca
@@ -53,7 +69,9 @@ function Sistema() {
         setLogado(false)
       }}
     >
-      {rota === '/painel' ? (
+      {rota === '/paginas' ? (
+        <Paginas />
+      ) : rota === '/painel' ? (
         <Painel />
       ) : rota === '/instrumento' ? (
         <Instrumento />
@@ -73,6 +91,7 @@ const App = () => (
       <Route path="/projetos" element={<Sistema />} />
       <Route path="/painel" element={<Sistema />} />
       <Route path="/instrumento" element={<Sistema />} />
+      <Route path="/paginas" element={<Sistema />} />
       <Route path="/" element={<Navigate to="/projetos" replace />} />
       <Route path="*" element={<Navigate to="/projetos" replace />} />
     </Routes>
