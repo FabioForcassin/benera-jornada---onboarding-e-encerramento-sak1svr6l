@@ -19,7 +19,7 @@ export interface Bloco {
   codigos: string[]
 }
 
-export const CODIGO_CAIXA_GERAL = 'feedback_geral'
+export const CODIGO_CAIXA_GERAL = 'geral'
 
 export const BLOCOS_ENCERRAMENTO: Bloco[] = [
   {

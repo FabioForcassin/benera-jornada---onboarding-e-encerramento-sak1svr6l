@@ -141,7 +141,7 @@ routerAdd(
           }
 
           // ---- caixa geral do ultimo bloco: tambem nao tem item no instrumento
-          if (cod === 'feedback_geral') {
+          if (cod === 'geral') {
             if (txt && txt.length > 0) {
               caixaGeral.push({ quem: c.getString('respondente_nome'), texto: txt })
             }

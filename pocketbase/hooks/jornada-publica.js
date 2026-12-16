@@ -208,9 +208,10 @@ routerAdd('POST', '/public/jornada/{token}', (e) => {
     // nao e resposta solta — guarda no mesmo lugar, com codigo proprio, para o painel
     // conseguir mostrar o comentario junto do bloco que o gerou.
     const ehComentario = cod.indexOf('comentario_') === 0
-    // feedback_geral e a caixa aberta do ultimo bloco: tambem nao e item do instrumento,
-    // mas precisa ser gravada para o dono ler depois no painel.
-    const ehCaixa = cod === 'feedback_geral'
+    // "geral" e a caixa aberta do ultimo bloco: tambem nao e item do instrumento, mas
+    // precisa ser gravada para o dono ler depois no painel. Codigo CURTO de proposito:
+    // o campo codigo aceita 12 caracteres, e "feedback_geral" estourava em 400 silencioso.
+    const ehCaixa = cod === 'geral'
     if (!cod || (!permitidos[cod] && !ehComentario && !ehCaixa)) continue
     // uma resposta por convite+codigo: reenvio atualiza, nao duplica
     let rec = null
