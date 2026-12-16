@@ -757,23 +757,25 @@ table.t tr:hover td {
   margin-top: 12px;
 }
 .esc5 button {
-  height: 46px;
-  border-radius: 10px;
-  border: 1px solid #d5d1c6;
-  background: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  color: #4b5563;
-  transition: all 0.12s var(--ease);
+  height: 40px;
+  border-radius: 9px;
+  border: 0;
+  background: #f4f2ec;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #6b7280;
+  transition:
+    background 0.12s var(--ease),
+    color 0.12s var(--ease);
 }
 .esc5 button:hover {
-  border-color: #0f172a;
-  background: #faf9f5;
+  background: #ebe8df;
+  color: #111827;
 }
 .esc5 button.on {
   background: #0f172a;
-  border-color: #0f172a;
   color: #fff;
+  font-weight: 600;
 }
 
 /* NPS em duas fileiras: 11 alvos de toque numa linha ficam abaixo do minimo
@@ -785,30 +787,31 @@ table.t tr:hover td {
   margin-top: 12px;
 }
 .esc10 button {
-  height: 44px;
+  height: 42px;
   border-radius: 9px;
-  border: 1px solid #d5d1c6;
-  background: #fff;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #4b5563;
-  transition: all 0.12s var(--ease);
+  border: 0;
+  background: #f4f2ec;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
+  transition:
+    background 0.12s var(--ease),
+    color 0.12s var(--ease);
 }
 .esc10 button:hover {
-  border-color: #0f172a;
+  background: #ebe8df;
+  color: #111827;
 }
 .esc10 button.on {
   background: #0f172a;
-  border-color: #0f172a;
   color: #fff;
+  font-weight: 600;
 }
 .esc10 button.detr.on {
   background: #b3271a;
-  border-color: #b3271a;
 }
 .esc10 button.prom.on {
   background: #14713f;
-  border-color: #14713f;
 }
 
 .rot {
