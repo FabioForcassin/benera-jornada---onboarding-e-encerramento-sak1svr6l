@@ -919,6 +919,29 @@ table.t tr:hover td {
   background: #1f2937;
 }
 
+/* BLOCO DE CAIXA GERAL: o ultimo bloco nao tem pergunta — e uma caixa alta, porque o
+   que sobra para dizer no fim merece mais espaco do que uma caixinha de nota. */
+.caixageral {
+  margin-top: 10px;
+}
+.caixageral textarea {
+  width: 100%;
+  min-height: 190px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid #d5d1c6;
+  background: #fcfbf8;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #111827;
+  resize: vertical;
+}
+.caixageral textarea:focus {
+  border-color: #0f172a;
+  background: #fff;
+  outline: none;
+}
+
 /* caixa de comentario livre no fim de cada bloco */
 .coment {
   margin-top: 6px;

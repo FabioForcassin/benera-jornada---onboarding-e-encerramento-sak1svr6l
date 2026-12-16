@@ -114,6 +114,7 @@ routerAdd(
       const motivos = []
       const abertos = []
       const comentarios = []
+      const caixaGeral = []
       let senR = 0
       let senN = 0
 
@@ -135,6 +136,14 @@ routerAdd(
                 quem: c.getString('respondente_nome'),
                 texto: txt,
               })
+            }
+            continue
+          }
+
+          // ---- caixa geral do ultimo bloco: tambem nao tem item no instrumento
+          if (cod === 'feedback_geral') {
+            if (txt && txt.length > 0) {
+              caixaGeral.push({ quem: c.getString('respondente_nome'), texto: txt })
             }
             continue
           }
@@ -239,6 +248,7 @@ routerAdd(
         motivos: motivos.slice(0, 20),
         abertos: abertos.slice(0, 20),
         comentarios: comentarios.slice(0, 20),
+        caixa_geral: caixaGeral.slice(0, 20),
         senioridade: senN > 0 ? Math.round((senR / senN) * 100) / 100 : null,
         consentimentos: {
           contato: resp.filter((c) => c.getBool('consent_contato')).length,

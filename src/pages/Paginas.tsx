@@ -1,19 +1,17 @@
 /* Paginas — o que o cliente vai receber, visto antes de mandar.
  *
- * Pedido do dono (16/12): ver as landpages "como um bloco", do jeito que o respondente
- * recebe. Por isso a tela nao e uma lista de itens: e o FORMULARIO de verdade, renderizado
- * dentro de um quadro. Ele rola dentro do quadro e ve a peca inteira sem sair do back-end
- * nem gastar convite.
+ * E o FORMULARIO de verdade renderizado num quadro: rola aqui dentro, sem criar rodada
+ * e sem gastar convite.
  *
- * CORRECAO DE 16/12: esta tela tinha a SUA PROPRIA copia da abertura. Quando o dono
- * aprovou a abertura nova no formulario real, a previa continuou mostrando o desenho
- * antigo — ele abriu "Paginas" e viu o layout velho, com um cartao azul que nao existe
- * mais. Copia do mesmo desenho sempre divergindo. Agora a abertura vem do componente
- * compartilhado (components/Abertura), o mesmo do link real: se mudar la, muda aqui.
+ * DUAS LICOES QUE ESTE ARQUIVO CARREGA (16/12):
+ *  1. A abertura vem de components/Abertura — antes era uma copia e ficou mostrando o
+ *     desenho velho depois que o link real mudou.
+ *  2. Os blocos vem de lib/blocos.ts, pelo mesmo motivo: copia divergindo.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/lib/api'
 import Abertura, { type Contexto } from '@/components/Abertura'
+import { CODIGO_CAIXA_GERAL, montarBlocos } from '@/lib/blocos'
 
 interface Item {
   codigo: string
@@ -29,50 +27,6 @@ interface Item {
   ordem: number
 }
 
-// mesmo recorte de blocos do Formulario: por codigo, com intro por bloco
-const BLOCOS: Record<string, { titulo: string; intro: string; codigos: string[] }[]> = {
-  encerramento: [
-    {
-      titulo: 'Sobre o resultado',
-      intro:
-        'Para começar, o que ficou de concreto. Esta é a parte que a Benera olha primeiro — e a que mais muda o próximo projeto.',
-      codigos: ['q02', 'q02b', 'q03', 'q04', 'q05'],
-    },
-    {
-      titulo: 'Sobre a entrega',
-      intro:
-        'Agora as entregas técnicas: escopo, qualidade do material, se o que foi prometido apareceu de fato. Avalie pelo que você viu, não pelo que combinamos.',
-      codigos: ['q06', 'q07', 'q08', 'q09'],
-    },
-    {
-      titulo: 'Sobre a condução',
-      intro:
-        'Aqui é sobre como foi trabalhar com a gente — relação, ritmo, clareza na comunicação. Não é sobre o resultado; é sobre o caminho.',
-      codigos: ['q10', 'q11', 'q12', 'q12b', 'q13'],
-    },
-    {
-      titulo: 'Para fechar',
-      intro:
-        'Uma pergunta aberta e o espaço para o que não caberia em nota. O que você escrever aqui é o que vira ação.',
-      codigos: ['q14', 'q15', 'q16'],
-    },
-  ],
-  abertura: [
-    {
-      titulo: 'Começando',
-      intro:
-        'Antes de começar, queremos saber o ponto de partida: o que motivou o projeto e o que seria sucesso para você.',
-      codigos: ['a01', 'a02', 'a03'],
-    },
-    {
-      titulo: 'O que pode atrapalhar',
-      intro:
-        'A última parte: o que pode dificultar o caminho. Dizer isso agora é o que evita surpresa depois.',
-      codigos: ['a04', 'a05', 'a06'],
-    },
-  ],
-}
-
 const PAPEIS = [
   ['sponsor', 'Patrocinador'],
   ['gestor', 'Gestor'],
@@ -84,7 +38,6 @@ export default function Paginas() {
   const [papel, setPapel] = useState<'sponsor' | 'gestor' | 'usuario'>('sponsor')
   const [itens, setItens] = useState<Item[]>([])
   const [carregando, setCarregando] = useState(true)
-  // a previa usa o mesmo componente da abertura; aqui ele so mostra, nao grava
   const [ctx, setCtx] = useState<Contexto>({
     consent_contato: false,
     consent_depoimento: false,
@@ -108,15 +61,9 @@ export default function Paginas() {
     void carregar()
   }, [carregar])
 
-  const blocos = (BLOCOS[momento] || [])
-    .map((b) => ({ ...b, itens: itens.filter((i) => b.codigos.includes(i.codigo)) }))
-    .filter((b) => b.itens.length > 0)
-  const semBloco = itens.filter((i) => !blocos.some((b) => b.codigos.includes(i.codigo)))
-  if (semBloco.length && blocos.length) blocos[blocos.length - 1].itens.push(...semBloco)
-
-  // conta igual ao link real: o item condicional (q02b) so aparece depois que o NPS
-  // foi respondido e se a nota for baixa. Contar ele aqui fazia a previa prometer 17
-  // perguntas enquanto o cliente recebia 16.
+  const blocos = montarBlocos(momento, itens)
+  // conta igual ao link real: o item condicional (q02b) so aparece depois do NPS, e a
+  // caixa geral nao e pergunta.
   const visiveisAgora = itens.filter((i) => !i.condicional)
   const obrig = visiveisAgora.filter((i) => i.obrigatoria).length
   const minutos = Math.max(2, Math.round(visiveisAgora.length * 0.35))
@@ -187,7 +134,6 @@ export default function Paginas() {
         <div className="previa">
           <div className="pub" style={{ minHeight: 0 }}>
             <div className="wrap" style={{ paddingBottom: 30 }}>
-              {/* a abertura e a MESMA do link real: componente compartilhado */}
               <Abertura
                 momento={momento}
                 projeto="Nome do projeto"
@@ -201,7 +147,6 @@ export default function Paginas() {
                 previo
               />
 
-              {/* amostra dos blocos: o primeiro aberto, os outros em resumo */}
               {blocos.map((b, idx) => (
                 <div className="card" key={b.titulo} style={{ marginTop: 14 }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4 }}>
@@ -220,108 +165,126 @@ export default function Paginas() {
                   </div>
                   <p style={{ fontSize: 12.5, color: '#6b7280', marginBottom: 6 }}>{b.intro}</p>
 
-                  {idx === 0 ? (
-                    b.itens.map((it) => {
-                      const comEscala = it.tipo === 'escala5'
-                      return (
-                        <div
-                          className={
-                            (comEscala ? 'q grid5' : 'q') + (aberto && !comEscala ? ' qaberto' : '')
-                          }
-                          key={it.codigo}
-                        >
-                          <div className="tx">
-                            {it.pergunta}
-                            {it.obrigatoria && <span className="req">*</span>}
-                            {it.ajuda && <div className="hp">{it.ajuda}</div>}
-                          </div>
-                          {it.condicional && (
-                            <div
-                              style={{
-                                display: 'inline-block',
-                                marginTop: 6,
-                                fontSize: 10.5,
-                                background: '#fbf0d2',
-                                color: '#805600',
-                                padding: '2px 8px',
-                                borderRadius: 999,
-                                fontWeight: 600,
-                              }}
-                            >
-                              aparece só se {it.condicional}
-                            </div>
-                          )}
-
-                          {comEscala && (
-                            <div className="lado">
-                              <div className="esc5">
-                                {[1, 2, 3, 4, 5].map((n) => (
-                                  <button key={n} style={{ cursor: 'default' }}>
-                                    {n}
-                                  </button>
-                                ))}
-                              </div>
-                              {(it.rotulo_1 || it.rotulo_5) && (
-                                <div className="rot">
-                                  <span>{it.rotulo_1}</span>
-                                  <span>{it.rotulo_5}</span>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                          {it.tipo === 'escala10' && (
-                            <>
-                              <div className="esc10">
-                                {Array.from({ length: 11 }, (_, n) => (
-                                  <button key={n} style={{ cursor: 'default' }}>
-                                    {n}
-                                  </button>
-                                ))}
-                              </div>
-                              <div className="rot">
-                                <span>{it.rotulo_1 || 'Jamais recomendaria'}</span>
-                                <span>{it.rotulo_5 || 'Recomendaria com certeza'}</span>
-                              </div>
-                            </>
-                          )}
-                          {it.tipo === 'opcao' && (
-                            <div className="opts">
-                              {(it.opcoes || '')
-                                .split('|')
-                                .filter(Boolean)
-                                .map((o) => (
-                                  <button key={o} style={{ cursor: 'default' }}>
-                                    {o}
-                                  </button>
-                                ))}
-                            </div>
-                          )}
-                          {it.tipo === 'texto' && (
-                            <textarea
-                              placeholder="Escreva aqui…"
-                              readOnly
-                              style={{ cursor: 'default' }}
-                            />
-                          )}
-                        </div>
-                      )
-                    })
-                  ) : (
-                    <ul
-                      style={{
-                        margin: '6px 0 0',
-                        paddingLeft: 18,
-                        color: '#4b5563',
-                        fontSize: 12.5,
-                      }}
-                    >
-                      {b.itens.map((it) => (
-                        <li key={it.codigo} style={{ marginBottom: 3 }}>
-                          {it.pergunta}
-                        </li>
-                      ))}
-                    </ul>
+                  {/* caixa geral: sem pergunta, so o espaco aberto */}
+                  {b.caixa && (
+                    <div className="caixageral">
+                      <textarea
+                        value=""
+                        placeholder="Escreva livremente. Pode ser uma sugestão, um incômodo, uma ideia para o próximo projeto — ou nada, se não houver o que acrescentar."
+                        readOnly
+                        style={{ cursor: 'default' }}
+                      />
+                      <p className="muted small" style={{ marginTop: 8 }}>
+                        Campo opcional. O que você escrever aqui vai direto para o sócio
+                        responsável.
+                      </p>
+                    </div>
                   )}
+
+                  {!b.caixa &&
+                    (idx === 0 ? (
+                      b.itens.map((it) => {
+                        const comEscala = it.tipo === 'escala5'
+                        return (
+                          <div
+                            className={
+                              (comEscala ? 'q grid5' : 'q') +
+                              (aberto && !comEscala ? ' qaberto' : '')
+                            }
+                            key={it.codigo}
+                          >
+                            <div className="tx">
+                              {it.pergunta}
+                              {it.obrigatoria && <span className="req">*</span>}
+                              {it.ajuda && <div className="hp">{it.ajuda}</div>}
+                            </div>
+                            {it.condicional && (
+                              <div
+                                style={{
+                                  display: 'inline-block',
+                                  marginTop: 6,
+                                  fontSize: 10.5,
+                                  background: '#fbf0d2',
+                                  color: '#805600',
+                                  padding: '2px 8px',
+                                  borderRadius: 999,
+                                  fontWeight: 600,
+                                }}
+                              >
+                                aparece só se {it.condicional}
+                              </div>
+                            )}
+
+                            {comEscala && (
+                              <div className="lado">
+                                <div className="esc5">
+                                  {[1, 2, 3, 4, 5].map((n) => (
+                                    <button key={n} style={{ cursor: 'default' }}>
+                                      {n}
+                                    </button>
+                                  ))}
+                                </div>
+                                {(it.rotulo_1 || it.rotulo_5) && (
+                                  <div className="rot">
+                                    <span>{it.rotulo_1}</span>
+                                    <span>{it.rotulo_5}</span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {it.tipo === 'escala10' && (
+                              <>
+                                <div className="esc10">
+                                  {Array.from({ length: 11 }, (_, n) => (
+                                    <button key={n} style={{ cursor: 'default' }}>
+                                      {n}
+                                    </button>
+                                  ))}
+                                </div>
+                                <div className="rot">
+                                  <span>{it.rotulo_1 || 'Jamais recomendaria'}</span>
+                                  <span>{it.rotulo_5 || 'Recomendaria com certeza'}</span>
+                                </div>
+                              </>
+                            )}
+                            {it.tipo === 'opcao' && (
+                              <div className="opts">
+                                {(it.opcoes || '')
+                                  .split('|')
+                                  .filter(Boolean)
+                                  .map((o) => (
+                                    <button key={o} style={{ cursor: 'default' }}>
+                                      {o}
+                                    </button>
+                                  ))}
+                              </div>
+                            )}
+                            {it.tipo === 'texto' && (
+                              <textarea
+                                placeholder="Escreva aqui…"
+                                readOnly
+                                style={{ cursor: 'default' }}
+                              />
+                            )}
+                          </div>
+                        )
+                      })
+                    ) : (
+                      <ul
+                        style={{
+                          margin: '6px 0 0',
+                          paddingLeft: 18,
+                          color: '#4b5563',
+                          fontSize: 12.5,
+                        }}
+                      >
+                        {b.itens.map((it) => (
+                          <li key={it.codigo} style={{ marginBottom: 3 }}>
+                            {it.pergunta}
+                          </li>
+                        ))}
+                      </ul>
+                    ))}
                 </div>
               ))}
 
@@ -334,8 +297,10 @@ export default function Paginas() {
       )}
 
       <p className="muted small" style={{ marginTop: 14 }}>
-        A prévia mostra a abertura inteira e o bloco 1 por completo; os demais ficam em resumo. No
-        link real, o cliente vê um bloco por tela, com progresso e salvamento a cada resposta.
+        A prévia mostra a abertura inteira, o bloco 1 por completo e a caixa geral no fim; os demais
+        blocos ficam em resumo. No link real, o cliente vê um bloco por tela, com progresso e
+        salvamento a cada resposta. <b>Caixa geral</b> usa o código interno{' '}
+        <code>{CODIGO_CAIXA_GERAL}</code>.
       </p>
     </>
   )

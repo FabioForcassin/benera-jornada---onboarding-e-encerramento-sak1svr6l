@@ -27,6 +27,15 @@ interface Rodada {
   dimensoes: Record<string, number>
   motivos: { quem: string; texto: string }[]
   abertos: { codigo: string; quem: string; texto: string }[]
+  comentarios?: { bloco: number; quem: string; texto: string }[]
+  caixa_geral?: { quem: string; texto: string }[]
+  senioridade?: number | null
+  consentimentos?: {
+    contato: number
+    depoimento: number
+    publicacao: number
+    total: number
+  }
 }
 
 interface Dados {
@@ -256,6 +265,55 @@ export default function Painel() {
                   <span className="muted small">· {r.project_name}</span>
                 </div>
                 <p style={{ fontSize: 13, marginTop: 5, color: 'var(--fg)' }}>{m.texto}</p>
+              </div>
+            )),
+          )}
+        </div>
+      )}
+
+      {(d.rodadas.some((r) => (r.comentarios || []).length > 0) ||
+        d.rodadas.some((r) => (r.caixa_geral || []).length > 0)) && (
+        <div className="card">
+          <h2>Feedback geral</h2>
+          <p className="sub">
+            O que o cliente escreveu no último bloco, sem pergunta e sem nota. É onde costuma
+            aparecer o que nenhuma escala captura.
+          </p>
+          {d.rodadas.flatMap((r) =>
+            (r.caixa_geral || []).map((m, i) => (
+              <div
+                key={r.rodada_id + 'cg' + i}
+                style={{ padding: '12px 0', borderTop: i === 0 ? 'none' : '1px solid var(--line)' }}
+              >
+                <div style={{ display: 'flex', gap: 9, alignItems: 'baseline' }}>
+                  <span className="chip or">caixa geral</span>
+                  <b style={{ fontSize: 13 }}>{m.quem}</b>
+                  <span className="muted small">· {r.project_name}</span>
+                </div>
+                <p
+                  style={{ fontSize: 13, marginTop: 5, color: 'var(--fg)', whiteSpace: 'pre-wrap' }}
+                >
+                  {m.texto}
+                </p>
+              </div>
+            )),
+          )}
+          {d.rodadas.flatMap((r) =>
+            (r.comentarios || []).map((m, i) => (
+              <div
+                key={r.rodada_id + 'cm' + i}
+                style={{ padding: '12px 0', borderTop: '1px solid var(--line)' }}
+              >
+                <div style={{ display: 'flex', gap: 9, alignItems: 'baseline' }}>
+                  <span className="chip">bloco {m.bloco}</span>
+                  <b style={{ fontSize: 13 }}>{m.quem}</b>
+                  <span className="muted small">· {r.project_name}</span>
+                </div>
+                <p
+                  style={{ fontSize: 13, marginTop: 5, color: 'var(--fg)', whiteSpace: 'pre-wrap' }}
+                >
+                  {m.texto}
+                </p>
               </div>
             )),
           )}
