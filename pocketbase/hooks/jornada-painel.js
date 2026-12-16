@@ -284,6 +284,7 @@ routerAdd(
         convites: convDoEscopo.length,
         respondidos: convDoEscopo.filter((c) => c.getString('status') === 'respondido').length,
         nps: nps,
+        nps_media: npsQtd > 0 ? Math.round((npsSoma / npsQtd) * 10) / 10 : null,
         bse_medio: bseQtd > 0 ? Math.round((bseSoma / bseQtd) * 10) / 10 : null,
         senioridade: senioridade,
         promotores: promotores,

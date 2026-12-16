@@ -34,6 +34,7 @@ interface Dados {
     convites: number
     respondidos: number
     nps: number | null
+    nps_media?: number | null
     bse_medio: number | null
     senioridade: number | null
     promotores: number
@@ -133,6 +134,7 @@ export default function Painel() {
           <div className="l">NPS</div>
           <div className="v num">{t.nps === null ? '—' : t.nps}</div>
           <div className="d">
+            {t.nps_media !== undefined && t.nps_media !== null && <>média {t.nps_media} · </>}
             {t.promotores} promotor{t.promotores === 1 ? '' : 'es'} · {t.neutros} neutro
             {t.neutros === 1 ? '' : 's'} · {t.detratores} detrator{t.detratores === 1 ? '' : 'es'}
           </div>
