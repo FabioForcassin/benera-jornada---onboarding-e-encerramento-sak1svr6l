@@ -182,109 +182,91 @@ export default function Paginas() {
                   )}
 
                   {!b.caixa &&
-                    (idx === 0 ? (
-                      b.itens.map((it) => {
-                        const comEscala = it.tipo === 'escala5'
-                        return (
-                          <div
-                            className={
-                              (comEscala ? 'q grid5' : 'q') +
-                              (aberto && !comEscala ? ' qaberto' : '')
-                            }
-                            key={it.codigo}
-                          >
-                            <div className="tx">
-                              {it.pergunta}
-                              {it.obrigatoria && <span className="req">*</span>}
-                              {it.ajuda && <div className="hp">{it.ajuda}</div>}
-                            </div>
-                            {it.condicional && (
-                              <div
-                                style={{
-                                  display: 'inline-block',
-                                  marginTop: 6,
-                                  fontSize: 10.5,
-                                  background: '#fbf0d2',
-                                  color: '#805600',
-                                  padding: '2px 8px',
-                                  borderRadius: 999,
-                                  fontWeight: 600,
-                                }}
-                              >
-                                aparece só se {it.condicional}
-                              </div>
-                            )}
-
-                            {comEscala && (
-                              <div className="lado">
-                                <div className="esc5">
-                                  {[1, 2, 3, 4, 5].map((n) => (
-                                    <button key={n} style={{ cursor: 'default' }}>
-                                      {n}
-                                    </button>
-                                  ))}
-                                </div>
-                                {(it.rotulo_1 || it.rotulo_5) && (
-                                  <div className="rot">
-                                    <span>{it.rotulo_1}</span>
-                                    <span>{it.rotulo_5}</span>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                            {it.tipo === 'escala10' && (
-                              <>
-                                <div className="esc10">
-                                  {Array.from({ length: 11 }, (_, n) => (
-                                    <button key={n} style={{ cursor: 'default' }}>
-                                      {n}
-                                    </button>
-                                  ))}
-                                </div>
-                                <div className="rot">
-                                  <span>{it.rotulo_1 || 'Jamais recomendaria'}</span>
-                                  <span>{it.rotulo_5 || 'Recomendaria com certeza'}</span>
-                                </div>
-                              </>
-                            )}
-                            {it.tipo === 'opcao' && (
-                              <div className="opts">
-                                {(it.opcoes || '')
-                                  .split('|')
-                                  .filter(Boolean)
-                                  .map((o) => (
-                                    <button key={o} style={{ cursor: 'default' }}>
-                                      {o}
-                                    </button>
-                                  ))}
-                              </div>
-                            )}
-                            {it.tipo === 'texto' && (
-                              <textarea
-                                placeholder="Escreva aqui…"
-                                readOnly
-                                style={{ cursor: 'default' }}
-                              />
-                            )}
-                          </div>
-                        )
-                      })
-                    ) : (
-                      <ul
-                        style={{
-                          margin: '6px 0 0',
-                          paddingLeft: 18,
-                          color: '#4b5563',
-                          fontSize: 12.5,
-                        }}
-                      >
-                        {b.itens.map((it) => (
-                          <li key={it.codigo} style={{ marginBottom: 3 }}>
+                    b.itens.map((it) => {
+                      const comEscala = it.tipo === 'escala5'
+                      return (
+                        <div
+                          className={
+                            (comEscala ? 'q grid5' : 'q') + (aberto && !comEscala ? ' qaberto' : '')
+                          }
+                          key={it.codigo}
+                        >
+                          <div className="tx">
                             {it.pergunta}
-                          </li>
-                        ))}
-                      </ul>
-                    ))}
+                            {it.obrigatoria && <span className="req">*</span>}
+                            {it.ajuda && <div className="hp">{it.ajuda}</div>}
+                          </div>
+                          {it.condicional && (
+                            <div
+                              style={{
+                                display: 'inline-block',
+                                marginTop: 6,
+                                fontSize: 10.5,
+                                background: '#fbf0d2',
+                                color: '#805600',
+                                padding: '2px 8px',
+                                borderRadius: 999,
+                                fontWeight: 600,
+                              }}
+                            >
+                              aparece só se {it.condicional}
+                            </div>
+                          )}
+
+                          {comEscala && (
+                            <div className="lado">
+                              <div className="esc5">
+                                {[1, 2, 3, 4, 5].map((n) => (
+                                  <button key={n} style={{ cursor: 'default' }}>
+                                    {n}
+                                  </button>
+                                ))}
+                              </div>
+                              {(it.rotulo_1 || it.rotulo_5) && (
+                                <div className="rot">
+                                  <span>{it.rotulo_1}</span>
+                                  <span>{it.rotulo_5}</span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {it.tipo === 'escala10' && (
+                            <>
+                              <div className="esc10">
+                                {Array.from({ length: 11 }, (_, n) => (
+                                  <button key={n} style={{ cursor: 'default' }}>
+                                    {n}
+                                  </button>
+                                ))}
+                              </div>
+                              <div className="rot">
+                                <span>{it.rotulo_1 || 'Jamais recomendaria'}</span>
+                                <span>{it.rotulo_5 || 'Recomendaria com certeza'}</span>
+                              </div>
+                            </>
+                          )}
+                          {it.tipo === 'opcao' && (
+                            <div className="opts">
+                              {(it.opcoes || '')
+                                .split('|')
+                                .filter(Boolean)
+                                .map((o) => (
+                                  <button key={o} style={{ cursor: 'default' }}>
+                                    {o}
+                                  </button>
+                                ))}
+                            </div>
+                          )}
+                          {it.tipo === 'texto' && (
+                            <textarea
+                              placeholder="Escreva aqui…"
+                              readOnly
+                              style={{ cursor: 'default' }}
+                            />
+                          )}
+                        </div>
+                      )
+                    })}
                 </div>
               ))}
 
@@ -297,10 +279,9 @@ export default function Paginas() {
       )}
 
       <p className="muted small" style={{ marginTop: 14 }}>
-        A prévia mostra a abertura inteira, o bloco 1 por completo e a caixa geral no fim; os demais
-        blocos ficam em resumo. No link real, o cliente vê um bloco por tela, com progresso e
-        salvamento a cada resposta. <b>Caixa geral</b> usa o código interno{' '}
-        <code>{CODIGO_CAIXA_GERAL}</code>.
+        A prévia mostra a abertura inteira, todos os blocos no mesmo padrão e a caixa geral no fim.
+        No link real, o cliente vê um bloco por tela, com progresso e salvamento a cada resposta.{' '}
+        <b>Caixa geral</b> usa o código interno <code>{CODIGO_CAIXA_GERAL}</code>.
       </p>
     </>
   )

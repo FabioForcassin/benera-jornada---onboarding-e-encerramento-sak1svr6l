@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/lib/api'
+import EnviarLinks from '@/components/EnviarLinks'
 
 interface Rodada {
   id: string
@@ -459,6 +460,8 @@ export default function Projetos({ ir }: { ir: (r: string) => void }) {
             </div>
           )}
         </div>
+
+        <EnviarLinks projectKey={chave} interlocutores={inter} />
       </>
     )
 
