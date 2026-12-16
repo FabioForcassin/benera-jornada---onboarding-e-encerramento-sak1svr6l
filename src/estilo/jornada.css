@@ -630,7 +630,7 @@ table.t tr:hover td {
 }
 .pub .wrap {
   width: 100%;
-  max-width: 760px;
+  max-width: 860px;
   margin: 0 auto;
   padding: 0 22px;
 }
@@ -722,8 +722,8 @@ table.t tr:hover td {
    e lento. O texto fica a esquerda e os 5 botoes a direita, alinhados pelo topo. */
 .q.grid5 {
   display: grid;
-  grid-template-columns: 1fr 240px;
-  gap: 26px;
+  grid-template-columns: 1fr 232px;
+  gap: 22px;
   align-items: start;
 }
 .q.grid5 .lado .esc5 {
