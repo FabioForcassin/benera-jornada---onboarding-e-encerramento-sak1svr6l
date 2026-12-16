@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import pb from '@/lib/pocketbase/client'
+import { api } from '@/lib/api'
 import { Logo as Marca } from '@/components/Logo'
 
 interface Item {
@@ -107,7 +107,7 @@ export default function Formulario() {
     let vivo = true
     const carregar = async () => {
       try {
-        const r = (await pb.send(`/public/jornada/${token}`, { method: 'GET' })) as Carregado
+        const r = await api<Carregado>(`/public/jornada/${token}`)
         if (!vivo) return
         setDados(r)
         const v: Record<string, Valor> = {}
@@ -139,9 +139,9 @@ export default function Formulario() {
       if (!token) return
       setSalvando(true)
       try {
-        await pb.send(`/public/jornada/${token}`, {
-          method: 'POST',
-          body: {
+        await api(`/public/jornada/${token}`, {
+          metodo: 'POST',
+          corpo: {
             respostas: [
               {
                 codigo,
@@ -175,7 +175,7 @@ export default function Formulario() {
   const recarregarItens = useCallback(async () => {
     if (!token) return
     try {
-      const r = (await pb.send(`/public/jornada/${token}`, { method: 'GET' })) as Carregado
+      const r = await api<Carregado>(`/public/jornada/${token}`)
       setDados((d) => (d ? { ...d, itens: r.itens, total_obrigatorias: r.total_obrigatorias } : r))
     } catch {
       /* silencioso: o item aparece no proximo avanco */
@@ -235,10 +235,10 @@ export default function Formulario() {
           valor_texto: v.texto ?? '',
           valor_opcao: v.opcao ?? '',
         }))
-      const r = (await pb.send(`/public/jornada/${token}`, {
-        method: 'POST',
-        body: { respostas, finalizar: true },
-      })) as { finalizado: boolean; faltando: string[] }
+      const r = await api<{ finalizado: boolean; faltando: string[] }>(`/public/jornada/${token}`, {
+        metodo: 'POST',
+        corpo: { respostas, finalizar: true },
+      })
       if (r.finalizado) setConcluido(true)
       else
         setErro(

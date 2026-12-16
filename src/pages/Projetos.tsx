@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import pb from '@/lib/pocketbase/client'
+import { api } from '@/lib/api'
 
 interface Rodada {
   id: string
@@ -60,9 +61,7 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const r = (await pb.send('/backend/v1/jornada/projetos', { method: 'GET' })) as {
-        projetos: Projeto[]
-      }
+      const r = await api<{ projetos: Projeto[] }>('/backend/v1/jornada/projetos')
       setLista(r.projetos || [])
       setErro('')
     } catch {
@@ -78,14 +77,12 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
     setMsgSync('')
     setErro('')
     try {
-      const r = (await pb.send('/backend/v1/jornada/sincronizar-central', {
-        method: 'POST',
-      })) as {
+      const r = await api<{
         total_na_central: number
         criados: number
         atualizados: number
         inativados: number
-      }
+      }>('/backend/v1/jornada/sincronizar-central', { metodo: 'POST', corpo: {}, ms: 40000 })
       setMsgSync(
         `${r.total_na_central} projetos na Central · ${r.criados} novo${r.criados === 1 ? '' : 's'} · ${r.atualizados} atualizado${r.atualizados === 1 ? '' : 's'}${r.inativados ? ` · ${r.inativados} inativado${r.inativados === 1 ? '' : 's'}` : ''}`,
       )
@@ -102,9 +99,9 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
     setSelecionado(key)
     setLinks([])
     try {
-      const r = (await pb.send(`/backend/v1/jornada/projetos/${key}/interlocutores`, {
-        method: 'GET',
-      })) as { interlocutores: { id: string; nome: string; email: string; papel: string }[] }
+      const r = await api<{
+        interlocutores: { id: string; nome: string; email: string; papel: string }[]
+      }>(`/backend/v1/jornada/projetos/${key}/interlocutores`)
       setInterlocutores(r.interlocutores || [])
     } catch {
       setInterlocutores([])
@@ -113,7 +110,7 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
 
   const criar = async () => {
     try {
-      await pb.send('/backend/v1/jornada/projetos', { method: 'POST', body: form })
+      await api('/backend/v1/jornada/projetos', { metodo: 'POST', corpo: form })
       setNovo(false)
       setForm({ project_key: '', name: '', client_name: '', service_type: '', owner_name: '' })
       await carregar()
@@ -125,9 +122,9 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
   const addInter = async () => {
     if (!selecionado) return
     try {
-      await pb.send(`/backend/v1/jornada/projetos/${selecionado}/interlocutores`, {
-        method: 'POST',
-        body: novoInter,
+      await api(`/backend/v1/jornada/projetos/${selecionado}/interlocutores`, {
+        metodo: 'POST',
+        corpo: novoInter,
       })
       setNovoInter({ nome: '', email: '', cargo: '', papel: 'sponsor' })
       await abrirDetalhe(selecionado)
@@ -140,10 +137,10 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
     if (!selecionado) return
     setErro('')
     try {
-      const r = (await pb.send(`/backend/v1/jornada/projetos/${selecionado}/abrir`, {
-        method: 'POST',
-        body: { momento },
-      })) as { convites: { nome: string; link: string; email: string }[] }
+      const r = await api<{ convites: { nome: string; link: string; email: string }[] }>(
+        `/backend/v1/jornada/projetos/${selecionado}/abrir`,
+        { metodo: 'POST', corpo: { momento } },
+      )
       setLinks(r.convites || [])
       await carregar()
     } catch (e) {

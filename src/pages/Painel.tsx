@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import pb from '@/lib/pocketbase/client'
+import { api } from '@/lib/api'
 
 interface Rodada {
   rodada_id: string
@@ -69,7 +70,7 @@ export default function Painel() {
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const r = (await pb.send('/backend/v1/jornada/painel', { method: 'GET' })) as Dados
+      const r = await api<Dados>('/backend/v1/jornada/painel')
       setD(r)
       setErro('')
     } catch {

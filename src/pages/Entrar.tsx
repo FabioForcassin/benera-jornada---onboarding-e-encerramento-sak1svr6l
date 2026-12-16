@@ -1,6 +1,7 @@
 /* Entrar — mesma linguagem da Benera Central (cartao limpo, campo claro, um botao). */
 import { useState, type FormEvent } from 'react'
 import pb from '@/lib/pocketbase/client'
+import { api } from '@/lib/api'
 
 export default function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
   const [email, setEmail] = useState('')

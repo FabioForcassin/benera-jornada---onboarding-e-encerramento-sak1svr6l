@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import pb from '@/lib/pocketbase/client'
+import { api } from '@/lib/api'
 
 interface Item {
   codigo: string
@@ -61,9 +62,7 @@ export default function Paginas() {
   const carregar = useCallback(async () => {
     setCarregando(true)
     try {
-      const r = (await pb.send(`/backend/v1/jornada/previa/${momento}/${papel}`, {
-        method: 'GET',
-      })) as { itens: Item[] }
+      const r = await api<{ itens: Item[] }>(`/backend/v1/jornada/previa/${momento}/${papel}`)
       setItens(r.itens || [])
     } catch {
       setItens([])

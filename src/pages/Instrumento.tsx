@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import pb from '@/lib/pocketbase/client'
+import { api } from '@/lib/api'
 
 interface Item {
   id: string
@@ -50,9 +51,7 @@ export default function Instrumento() {
 
   const carregar = useCallback(async () => {
     try {
-      const r = (await pb.send('/backend/v1/jornada/instrumento', { method: 'GET' })) as {
-        itens: Item[]
-      }
+      const r = await api<{ itens: Item[] }>('/backend/v1/jornada/instrumento')
       setItens(r.itens || [])
     } catch {
       setErro('Não foi possível carregar o instrumento.')
@@ -67,9 +66,9 @@ export default function Instrumento() {
     setErro('')
     setOk('')
     try {
-      await pb.send(`/backend/v1/jornada/instrumento/${codigo}`, {
-        method: 'PATCH',
-        body: { ...rascunho, confirmar_historico: confirmar },
+      await api(`/backend/v1/jornada/instrumento/${codigo}`, {
+        metodo: 'PATCH',
+        corpo: { ...rascunho, confirmar_historico: confirmar },
       })
       setEditando(null)
       setRascunho({})
