@@ -64,7 +64,7 @@ routerAdd(
   '/backend/v1/jornada/projetos',
   (e) => {
     if (!e.auth) return e.unauthorizedError('Autenticacao necessaria.')
-    const body = $apis.requestInfo(e).data || {}
+    const body = e.requestInfo().body || {}
     const key = String(body.project_key || '').trim()
     const nome = String(body.name || '').trim()
     if (!key || !nome) return e.badRequestError('project_key e name sao obrigatorios.')
@@ -103,7 +103,7 @@ routerAdd(
   '/backend/v1/jornada/sincronizar',
   (e) => {
     if (!e.auth) return e.unauthorizedError('Autenticacao necessaria.')
-    const body = $apis.requestInfo(e).data || {}
+    const body = e.requestInfo().body || {}
     const recebidos = body.projetos || []
     if (!recebidos.length) return e.json(200, { criados: 0, atualizados: 0, ignorados: 0 })
 
@@ -184,7 +184,7 @@ routerAdd(
   (e) => {
     if (!e.auth) return e.unauthorizedError('Autenticacao necessaria.')
     const key = String(e.request.pathValue('key') || '').trim()
-    const body = $apis.requestInfo(e).data || {}
+    const body = e.requestInfo().body || {}
     const nome = String(body.nome || '').trim()
     const email = String(body.email || '')
       .trim()
@@ -229,7 +229,7 @@ routerAdd(
   (e) => {
     if (!e.auth) return e.unauthorizedError('Autenticacao necessaria.')
     const key = String(e.request.pathValue('key') || '').trim()
-    const body = $apis.requestInfo(e).data || {}
+    const body = e.requestInfo().body || {}
     const momento = String(body.momento || 'encerramento')
     if (['abertura', 'encerramento'].indexOf(momento) < 0) {
       return e.badRequestError('momento deve ser abertura ou encerramento.')

@@ -176,7 +176,7 @@ routerAdd(
     if (!rodada) return e.json(404, { erro: 'link_invalido' })
     if (rodada.getString('status') === 'encerrada') return e.json(410, { erro: 'rodada_encerrada' })
 
-    const body = $apis.requestInfo(e).data || {}
+    const body = e.requestInfo().body || {}
     const respostas = body.respostas || []
     const finalizar = !!body.finalizar
     const momento = rodada.getString('momento') || 'encerramento'

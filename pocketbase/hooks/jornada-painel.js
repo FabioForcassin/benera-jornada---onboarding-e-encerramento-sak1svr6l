@@ -308,7 +308,7 @@ routerAdd(
   '/backend/v1/jornada/tratativa',
   (e) => {
     if (!e.auth) return e.unauthorizedError('Autenticacao necessaria.')
-    const body = $apis.requestInfo(e).data || {}
+    const body = e.requestInfo().body || {}
     const desc = String(body.descricao || '').trim()
     if (!desc) return e.badRequestError('descricao e obrigatoria.')
     const col = $app.findCollectionByNameOrId('pesquisa_tratativa')
@@ -338,7 +338,7 @@ routerAdd(
       rec = $app.findRecordById('pesquisa_tratativa', id)
     } catch (_) {}
     if (!rec) return e.json(404, { erro: 'tratativa_nao_encontrada' })
-    const body = $apis.requestInfo(e).data || {}
+    const body = e.requestInfo().body || {}
     if (body.status !== undefined) rec.set('status', String(body.status))
     if (body.resultado !== undefined) rec.set('resultado', String(body.resultado))
     if (body.responsavel !== undefined) rec.set('responsavel', String(body.responsavel))
@@ -392,7 +392,7 @@ routerAdd(
   (e) => {
     if (!e.auth) return e.unauthorizedError('Autenticacao necessaria.')
     const codigo = String(e.request.pathValue('codigo') || '').trim()
-    const body = $apis.requestInfo(e).data || {}
+    const body = e.requestInfo().body || {}
     let rec = null
     try {
       rec = $app.findFirstRecordByData('pesquisa_item', 'codigo', codigo)
