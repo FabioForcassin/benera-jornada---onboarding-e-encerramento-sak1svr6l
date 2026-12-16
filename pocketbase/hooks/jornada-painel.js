@@ -11,13 +11,16 @@
 // A media por dimensao e a media das respostas validas daquela dimensao; itens de
 // dimensao 'aberto', 'contexto' e 'nps' nao entram na conta do BSE (NPS tem regua
 // propria 0-10).
+//
+// 16/12: o comentario livre de cada bloco (comentario_1..4) NUNCA entrou na conta
+// porque nao tem item no instrumento — e por isso nao pode ser filtrado junto. Ele e
+// capturado antes do filtro de metadados e devolvido em `comentarios`.
 routerAdd(
   'GET',
   '/backend/v1/jornada/painel',
   (e) => {
     if (!e.auth) return e.unauthorizedError('Autenticacao necessaria.')
 
-    const body = {}
     let q = null
     try {
       q = e.request.url.query()
@@ -104,13 +107,15 @@ routerAdd(
         if (c.getString('rodada_id') === rd.id) resp.push(c)
       }
 
-      // media por dimensao dentro da rodada
       const soma = {}
       const conta = {}
       let npsR = 0
       let npsN = 0
-      let motivos = []
-      let abertos = []
+      const motivos = []
+      const abertos = []
+      const comentarios = []
+      let senR = 0
+      let senN = 0
 
       for (let j = 0; j < resp.length; j++) {
         const c = resp[j]
@@ -119,11 +124,24 @@ routerAdd(
         for (let k = 0; k < codigos.length; k++) {
           const cod = codigos[k]
           const r = mapa[cod]
+          const txt = r.getString('valor_texto')
+
+          // ---- comentario livre do bloco: NAO tem item no instrumento, entao precisa
+          // ser lido ANTES do filtro de metadados, senao some sem aviso.
+          if (cod.indexOf('comentario_') === 0) {
+            if (txt && txt.length > 0) {
+              comentarios.push({
+                bloco: parseInt(cod.replace('comentario_', ''), 10) || 0,
+                quem: c.getString('respondente_nome'),
+                texto: txt,
+              })
+            }
+            continue
+          }
+
           const m = meta[cod]
           if (!m) continue
           const esc = r.getInt('valor_escala')
-          const txt = r.getString('valor_texto')
-          const opc = r.getString('valor_opcao')
 
           if (m.dimensao === 'nps' && m.tipo === 'escala10' && esc >= 0) {
             npsR += esc
@@ -131,10 +149,17 @@ routerAdd(
             npsSoma += esc
             npsQtd++
           }
-          if (cod === 'q02b' && txt)
+          if (cod === 'q02b' && txt) {
             motivos.push({ quem: c.getString('respondente_nome'), texto: txt })
+          }
           if ((m.dimensao === 'aberto' || cod === 'q14') && txt) {
             abertos.push({ codigo: cod, quem: c.getString('respondente_nome'), texto: txt })
+          }
+          // SENIORIDADE DA ALOCACAO (q12b): sinal de desenho de time, nao nota de
+          // pessoa — por isso e media propria, fora do BSE.
+          if (cod === 'q12b' && esc >= 1 && esc <= 5) {
+            senR += esc
+            senN++
           }
 
           if (m.tipo === 'escala5' && esc >= 1 && esc <= 5) {
@@ -170,7 +195,7 @@ routerAdd(
         const cond = dim.conducao === undefined ? null : dim.conducao
         const prazo = dim.prazo === undefined ? null : dim.prazo
         // dimensao ausente entra com o peso proporcional redistribuido, nao com zero
-        let pesos = { valor: 0.3, tecnica: 0.3, conducao: 0.25, prazo: 0.15 }
+        const pesos = { valor: 0.3, tecnica: 0.3, conducao: 0.25, prazo: 0.15 }
         let total = 0
         let somaPeso = 0
         total += dim.valor * pesos.valor
@@ -213,8 +238,14 @@ routerAdd(
         dimensoes: dim,
         motivos: motivos.slice(0, 20),
         abertos: abertos.slice(0, 20),
-        // SENIORIDADE DA ALOCACAO (q12b): sinal de desenho de time, nao nota de pessoa
-        senioridade: dim.conducao !== undefined ? null : null,
+        comentarios: comentarios.slice(0, 20),
+        senioridade: senN > 0 ? Math.round((senR / senN) * 100) / 100 : null,
+        consentimentos: {
+          contato: resp.filter((c) => c.getBool('consent_contato')).length,
+          depoimento: resp.filter((c) => c.getBool('consent_depoimento')).length,
+          publicacao: resp.filter((c) => c.getBool('consent_publicacao')).length,
+          total: resp.length,
+        },
       })
     }
 
@@ -258,7 +289,7 @@ routerAdd(
     }
     const senioridade = senN > 0 ? Math.round((senSoma / senN) * 100) / 100 : null
 
-    // ---- tratativas abertas
+    // ---- tratativas
     let trats = []
     try {
       trats = $app.findRecordsByFilter('pesquisa_tratativa', 'id != ""', '-created', 300, 0)
