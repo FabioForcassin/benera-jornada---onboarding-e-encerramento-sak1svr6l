@@ -1,22 +1,20 @@
 /* Projetos — onde a rodada nasce.
  *
- * O fluxo e o que o dono descreveu em 16/12: escolho o projeto, ponho o cliente e os
- * e-mails, abro a rodada, e o cliente recebe o link do formulario. Manual de proposito
- * ("vou deixar manual por enquanto"): nenhuma pesquisa dispara sozinha ao encerrar.
+ * Fluxo (pedido do dono, 16/12): a lista bebe da Benera Central; escolho o projeto,
+ * cadastro quem quero entrevistar com o papel de cada um, abro a rodada e recebo um
+ * link por pessoa. Manual de proposito: nada dispara sozinho ao encerrar um projeto.
  *
- * Duas origens convivem: `central` (espelho lido da Benera Central) e `manual`. O selo
- * aparece na lista porque, no dia em que o mesmo projeto existir nos dois sistemas, ele
- * precisa saber qual lado mandou o dado.
+ * Duas origens convivem: `central` (espelho lido) e `manual` (criado aqui). O selo
+ * aparece na lista porque, no dia em que o mesmo projeto existir nos dois lados, ele
+ * precisa saber qual mandou o dado.
  */
 import { useCallback, useEffect, useState } from 'react'
-import pb from '@/lib/pocketbase/client'
 import { api } from '@/lib/api'
 
 interface Rodada {
   id: string
   status: string
   momento: string
-  aberta_em: string
 }
 
 interface Projeto {
@@ -26,18 +24,45 @@ interface Projeto {
   client_name: string
   service_type: string
   stage: string
-  owner_name: string
   origem: string
   abertura: Rodada | null
   encerramento: Rodada | null
 }
 
-const urlBase = () => window.location.origin
+interface Interlocutor {
+  id: string
+  nome: string
+  email: string
+  papel: string
+  cargo?: string
+}
 
-export default function Projetos({ ir }: { ir: (rota: string) => void }) {
+interface Link {
+  nome: string
+  email: string
+  link: string
+}
+
+const PAPEL: Record<string, string> = {
+  sponsor: 'Patrocinador',
+  gestor: 'Gestor',
+  usuario: 'Usuário',
+}
+
+export default function Projetos({ ir }: { ir: (r: string) => void }) {
   const [lista, setLista] = useState<Projeto[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
+  const [aviso, setAviso] = useState('')
+
+  // detalhe
+  const [chave, setChave] = useState<string | null>(null)
+  const [inter, setInter] = useState<Interlocutor[]>([])
+  const [novoInter, setNovoInter] = useState({ nome: '', email: '', cargo: '', papel: 'sponsor' })
+  const [links, setLinks] = useState<Link[]>([])
+  const [copiado, setCopiado] = useState('')
+
+  // criacao manual
   const [novo, setNovo] = useState(false)
   const [form, setForm] = useState({
     project_key: '',
@@ -46,36 +71,44 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
     service_type: '',
     owner_name: '',
   })
-  const [selecionado, setSelecionado] = useState<string | null>(null)
-  const [interlocutores, setInterlocutores] = useState<
-    { id: string; nome: string; email: string; papel: string }[]
-  >([])
-  const [novoInter, setNovoInter] = useState({ nome: '', email: '', cargo: '', papel: 'sponsor' })
-  const [links, setLinks] = useState<{ nome: string; link: string; email: string }[]>([])
-  const [copiado, setCopiado] = useState('')
-  const [sincronizando, setSincronizando] = useState(false)
-  const [msgSync, setMsgSync] = useState('')
-  // flag por interlocutor: quem entra na rodada que vou abrir
-  const [marcados, setMarcados] = useState<Record<string, boolean>>({})
+
+  const [ocupado, setOcupado] = useState(false)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
+    setErro('')
     try {
       const r = await api<{ projetos: Projeto[] }>('/backend/v1/jornada/projetos')
       setLista(r.projetos || [])
-      setErro('')
-    } catch {
-      setErro('Não foi possível carregar os projetos.')
+    } catch (e) {
+      setErro('Não foi possível carregar os projetos. ' + (e as Error).message)
     } finally {
       setCarregando(false)
     }
   }, [])
 
-  // Puxa os projetos da Benera Central. Leitura apenas: este sistema nunca escreve la.
-  const sincronizar = async () => {
-    setSincronizando(true)
-    setMsgSync('')
+  useEffect(() => {
+    void carregar()
+  }, [carregar])
+
+  const abrir = useCallback(async (k: string) => {
+    setChave(k)
+    setLinks([])
     setErro('')
+    try {
+      const r = await api<{ interlocutores: Interlocutor[] }>(
+        `/backend/v1/jornada/projetos/${k}/interlocutores`,
+      )
+      setInter(r.interlocutores || [])
+    } catch {
+      setInter([])
+    }
+  }, [])
+
+  const sincronizar = async () => {
+    setOcupado(true)
+    setErro('')
+    setAviso('')
     try {
       const r = await api<{
         total_na_central: number
@@ -83,73 +116,58 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
         atualizados: number
         inativados: number
       }>('/backend/v1/jornada/sincronizar-central', { metodo: 'POST', corpo: {}, ms: 40000 })
-      setMsgSync(
-        `${r.total_na_central} projetos na Central · ${r.criados} novo${r.criados === 1 ? '' : 's'} · ${r.atualizados} atualizado${r.atualizados === 1 ? '' : 's'}${r.inativados ? ` · ${r.inativados} inativado${r.inativados === 1 ? '' : 's'}` : ''}`,
+      setAviso(
+        `${r.total_na_central} na Central · ${r.criados} novo(s) · ${r.atualizados} atualizado(s)` +
+          (r.inativados ? ` · ${r.inativados} inativado(s)` : ''),
       )
       await carregar()
-    } catch {
-      setErro(
-        'Nao consegui falar com a Benera Central agora. Os projetos que ja estao aqui continuam funcionando.',
-      )
+    } catch (e) {
+      setErro('Não consegui falar com a Benera Central. ' + (e as Error).message)
     } finally {
-      setSincronizando(false)
-    }
-  }
-  const abrirDetalhe = async (key: string) => {
-    setSelecionado(key)
-    setLinks([])
-    try {
-      const r = await api<{
-        interlocutores: { id: string; nome: string; email: string; papel: string }[]
-      }>(`/backend/v1/jornada/projetos/${key}/interlocutores`)
-      setInterlocutores(r.interlocutores || [])
-    } catch {
-      setInterlocutores([])
+      setOcupado(false)
     }
   }
 
   const criar = async () => {
+    setErro('')
     try {
       await api('/backend/v1/jornada/projetos', { metodo: 'POST', corpo: form })
       setNovo(false)
       setForm({ project_key: '', name: '', client_name: '', service_type: '', owner_name: '' })
       await carregar()
-    } catch {
-      setErro('Não foi possível criar. Verifique a chave e o nome.')
+    } catch (e) {
+      setErro('Não foi possível criar. ' + (e as Error).message)
     }
   }
 
   const addInter = async () => {
-    if (!selecionado) return
+    if (!chave) return
+    setErro('')
     try {
-      await api(`/backend/v1/jornada/projetos/${selecionado}/interlocutores`, {
+      await api(`/backend/v1/jornada/projetos/${chave}/interlocutores`, {
         metodo: 'POST',
         corpo: novoInter,
       })
       setNovoInter({ nome: '', email: '', cargo: '', papel: 'sponsor' })
-      await abrirDetalhe(selecionado)
-    } catch {
-      setErro('Não foi possível adicionar o interlocutor.')
+      await abrir(chave)
+    } catch (e) {
+      setErro('Não foi possível adicionar. ' + (e as Error).message)
     }
   }
 
   const abrirRodada = async (momento: 'abertura' | 'encerramento') => {
-    if (!selecionado) return
+    if (!chave) return
     setErro('')
+    setAviso('')
     try {
-      const r = await api<{ convites: { nome: string; link: string; email: string }[] }>(
-        `/backend/v1/jornada/projetos/${selecionado}/abrir`,
-        { metodo: 'POST', corpo: { momento } },
-      )
+      const r = await api<{ convites: Link[] }>(`/backend/v1/jornada/projetos/${chave}/abrir`, {
+        metodo: 'POST',
+        corpo: { momento },
+      })
       setLinks(r.convites || [])
       await carregar()
     } catch (e) {
-      const msg = String((e as { message?: string })?.message || '')
-      setErro(
-        msg.includes('interlocutor')
-          ? 'Cadastre pelo menos um interlocutor antes de abrir a rodada.'
-          : 'Não foi possível abrir a rodada. Se já existe uma aberta deste tipo, encerre antes.',
-      )
+      setErro('Não foi possível abrir a rodada. ' + (e as Error).message)
     }
   }
 
@@ -157,17 +175,23 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
     try {
       await navigator.clipboard.writeText(txt)
       setCopiado(txt)
-      setTimeout(() => setCopiado(''), 1600)
+      window.setTimeout(() => setCopiado(''), 1600)
     } catch {
       setCopiado('')
     }
   }
 
-  const proj = lista.find((p) => p.project_key === selecionado)
+  const base = window.location.origin
+  const proj = lista.find((p) => p.project_key === chave)
+  const rodadaAberta = proj
+    ? proj.encerramento && proj.encerramento.status !== 'encerrada'
+      ? 'encerramento'
+      : proj.abertura && proj.abertura.status !== 'encerrada'
+        ? 'abertura'
+        : null
+    : null
 
-  // ja existe link para este e-mail na rodada aberta?
-  const temLink = (email: string) => links.some((l) => l.email === email)
-
+  // ------------------------------------------------------------- criar manual
   if (novo)
     return (
       <>
@@ -175,14 +199,20 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
           <div>
             <h1>Novo projeto</h1>
             <p>
-              Cadastro manual, para projeto que ainda não está na Benera Central. A chave é a
-              identidade do projeto: não muda depois.
+              Para um projeto que ainda não está na Central. A chave é a identidade: não muda
+              depois. Quando o projeto existir na Central, a sincronização atualiza este mesmo
+              registro.
             </p>
           </div>
         </div>
+        {erro && (
+          <div className="aviso crit" style={{ marginBottom: 12 }}>
+            {erro}
+          </div>
+        )}
         <div className="card">
           <label className="f">
-            <span>Chave do projeto *</span>
+            <span>Chave *</span>
             <input
               value={form.project_key}
               onChange={(e) => setForm({ ...form, project_key: e.target.value.toUpperCase() })}
@@ -191,18 +221,13 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
           </label>
           <label className="f">
             <span>Nome do projeto *</span>
-            <input
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Plano de cargos e salários"
-            />
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </label>
           <label className="f">
             <span>Cliente</span>
             <input
               value={form.client_name}
               onChange={(e) => setForm({ ...form, client_name: e.target.value })}
-              placeholder="ZEISS"
             />
           </label>
           <label className="f">
@@ -210,7 +235,6 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
             <input
               value={form.service_type}
               onChange={(e) => setForm({ ...form, service_type: e.target.value })}
-              placeholder="Cargos e Salários"
             />
           </label>
           <label className="f">
@@ -218,12 +242,11 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
             <input
               value={form.owner_name}
               onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
-              placeholder="Fábio Forcassin"
             />
           </label>
-          <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn p" onClick={() => void criar()}>
-              Criar projeto
+              Criar
             </button>
             <button className="btn g" onClick={() => setNovo(false)}>
               Cancelar
@@ -233,7 +256,8 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
       </>
     )
 
-  if (selecionado && proj)
+  // ------------------------------------------------------------- detalhe
+  if (chave && proj)
     return (
       <>
         <div className="ph">
@@ -242,7 +266,7 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
               href="#"
               onClick={(e) => {
                 e.preventDefault()
-                setSelecionado(null)
+                setChave(null)
               }}
               style={{ fontSize: 12.5, color: 'var(--faint)', textDecoration: 'none' }}
             >
@@ -251,13 +275,13 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
             <h1 style={{ marginTop: 6 }}>{proj.name}</h1>
             <p>
               {proj.client_name || 'Sem cliente'} · {proj.project_key}
-              {proj.service_type ? ` · ${proj.service_type}` : ''}
+              {proj.stage ? ` · ${proj.stage}` : ''}
             </p>
           </div>
         </div>
 
         {erro && (
-          <div className="aviso crit" style={{ marginBottom: 14 }}>
+          <div className="aviso crit" style={{ marginBottom: 12 }}>
             {erro}
           </div>
         )}
@@ -265,75 +289,60 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
         <div className="card">
           <h2>Quem responde</h2>
           <p className="sub">
-            O papel decide o que a pessoa vê. Só o patrocinador responde sobre investimento e
-            profundidade de análise — o usuário da entrega não tem essa visão.
+            O papel decide o que a pessoa vê: só o patrocinador responde sobre investimento e
+            profundidade de análise. Quem tem marcado entra na rodada que você abrir.
           </p>
 
           <table className="t">
             <thead>
               <tr>
+                <th style={{ width: 34 }}>Enviar</th>
                 <th>Nome</th>
                 <th>E-mail</th>
                 <th>Papel</th>
-                <th>Enviar</th>
               </tr>
             </thead>
             <tbody>
-              {interlocutores.length === 0 && (
+              {inter.length === 0 && (
                 <tr>
-                  <td colSpan={4} style={{ color: 'var(--muted)' }}>
-                    Nenhum interlocutor ainda.
+                  <td colSpan={4} className="muted">
+                    Ninguém cadastrado ainda.
                   </td>
                 </tr>
               )}
-              {interlocutores.map((i) => (
-                <tr key={i.id}>
-                  <td>
-                    <b>{i.nome}</b>
-                  </td>
-                  <td className="muted">{i.email}</td>
-                  <td>
-                    <span className="chip or">
-                      {i.papel === 'sponsor'
-                        ? 'Patrocinador'
-                        : i.papel === 'gestor'
-                          ? 'Gestor'
-                          : 'Usuário'}
-                    </span>
-                  </td>
-                  <td>
-                    <label
-                      title={
-                        temLink(i.email)
-                          ? 'Link gerado — copie ou abra acima'
-                          : 'Gera o link desta pessoa ao abrir a rodada'
-                      }
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 7,
-                        fontSize: 12,
-                        color: 'var(--muted)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={marcados[i.id] === true}
-                        onChange={(e) => setMarcados((m) => ({ ...m, [i.id]: e.target.checked }))}
+              {inter.map((i) => {
+                const l = links.find((x) => x.email === i.email)
+                return (
+                  <tr key={i.id}>
+                    <td>
+                      <span
+                        title={l ? 'Link já gerado — está na lista abaixo' : 'Entra na rodada'}
+                        style={{
+                          display: 'inline-block',
+                          width: 9,
+                          height: 9,
+                          borderRadius: 999,
+                          background: l ? 'var(--ok)' : 'var(--line-2)',
+                        }}
                       />
-                      {temLink(i.email) ? 'link pronto' : 'incluir'}
-                    </label>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td>
+                      <b>{i.nome}</b>
+                    </td>
+                    <td className="muted">{i.email}</td>
+                    <td>
+                      <span className="chip or">{PAPEL[i.papel] || i.papel}</span>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
 
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '1.2fr 1.4fr 0.9fr 0.9fr auto',
+              gridTemplateColumns: '1.1fr 1.3fr 0.8fr 0.9fr auto',
               gap: 8,
               marginTop: 14,
               alignItems: 'end',
@@ -380,45 +389,37 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
         <div className="card">
           <h2>Abrir a pesquisa</h2>
           <p className="sub">
-            Abre a rodada e gera um link por respondente. Nada é enviado automaticamente — você
-            copia o link e manda do seu jeito.
+            Gera um link por respondente. Nada é enviado automaticamente — você copia e manda do seu
+            jeito.
           </p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
               className="btn p"
               onClick={() => void abrirRodada('abertura')}
-              disabled={!!proj.abertura && proj.abertura.status !== 'encerrada'}
+              disabled={rodadaAberta === 'abertura'}
             >
-              Abrir onboarding
-              {proj.abertura && proj.abertura.status !== 'encerrada' ? ' (já aberto)' : ''}
+              {rodadaAberta === 'abertura' ? 'Onboarding aberto' : 'Abrir onboarding'}
             </button>
             <button
               className="btn p"
               onClick={() => void abrirRodada('encerramento')}
-              disabled={!!proj.encerramento && proj.encerramento.status !== 'encerrada'}
+              disabled={rodadaAberta === 'encerramento'}
             >
-              Abrir encerramento
-              {proj.encerramento && proj.encerramento.status !== 'encerrada' ? ' (já aberto)' : ''}
+              {rodadaAberta === 'encerramento' ? 'Encerramento aberto' : 'Abrir encerramento'}
             </button>
-            {proj.encerramento && (
-              <button
-                className="btn"
-                onClick={() => ir(`/painel`)}
-                title="Ver quem respondeu e a pontuação"
-              >
-                Ver painel
-              </button>
-            )}
+            <button className="btn" onClick={() => ir('/paginas')}>
+              Ver a página antes
+            </button>
           </div>
 
           {links.length > 0 && (
             <div style={{ marginTop: 18 }}>
-              <div className="aviso ok" style={{ marginBottom: 12 }}>
+              <div className="aviso ok" style={{ marginBottom: 10 }}>
                 Rodada aberta. Cada link é individual — não troque os respondentes de link.
               </div>
               {links.map((l) => (
                 <div
-                  key={l.link}
+                  key={l.email}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -427,7 +428,7 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
                     borderTop: '1px solid var(--line)',
                   }}
                 >
-                  <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <b style={{ fontSize: 13 }}>{l.nome}</b>
                     <div className="muted small">{l.email}</div>
                   </div>
@@ -438,24 +439,19 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
                       background: 'var(--surface-2)',
                       padding: '5px 9px',
                       borderRadius: 7,
-                      maxWidth: 320,
+                      maxWidth: 300,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {urlBase()}
+                    {base}
                     {l.link}
                   </code>
-                  <button className="btn s" onClick={() => void copiar(urlBase() + l.link)}>
-                    {copiado === urlBase() + l.link ? '✓ Copiado' : 'Copiar'}
+                  <button className="btn s" onClick={() => void copiar(base + l.link)}>
+                    {copiado === base + l.link ? '✓ Copiado' : 'Copiar'}
                   </button>
-                  <a
-                    className="btn s"
-                    href={`${urlBase()}${l.link}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <a className="btn s" href={l.link} target="_blank" rel="noreferrer">
                     Abrir
                   </a>
                 </div>
@@ -466,33 +462,33 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
       </>
     )
 
+  // ------------------------------------------------------------- lista
   return (
     <>
       <div className="ph">
         <div>
           <h1>Projetos</h1>
           <p>
-            Cada projeto tem dois momentos: o onboarding, antes de começar, e o encerramento, quando
-            a entrega acaba. A pesquisa é manual — abre quando você quiser.
+            A lista bebe da Benera Central. Cada projeto tem dois momentos: o onboarding, antes de
+            começar, e o encerramento, quando a entrega acaba. A pesquisa abre quando você quiser.
           </p>
         </div>
         <span className="sp" />
-        <button className="btn" onClick={() => void sincronizar()} disabled={sincronizando}>
-          {sincronizando ? 'Puxando…' : 'Puxar da Central'}
+        <button className="btn" onClick={() => void sincronizar()} disabled={ocupado}>
+          {ocupado ? 'Puxando…' : 'Puxar da Central'}
         </button>
         <button className="btn p" onClick={() => setNovo(true)}>
           Novo projeto
         </button>
       </div>
 
-      {msgSync && (
+      {aviso && (
         <div className="aviso ok" style={{ marginBottom: 12 }}>
-          {msgSync}
+          {aviso}
         </div>
       )}
-
       {erro && (
-        <div className="aviso crit" style={{ marginBottom: 14 }}>
+        <div className="aviso crit" style={{ marginBottom: 12 }}>
           {erro}
         </div>
       )}
@@ -506,8 +502,8 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
           <div className="empty">
             <h2>Nenhum projeto ainda</h2>
             <p>
-              Cadastre o primeiro projeto para poder abrir a pesquisa. Se ele já existe na Benera
-              Central, o espelho pode ser sincronizado.
+              Clique em <b>Puxar da Central</b> para trazer os projetos cadastrados lá, ou cadastre
+              um novo à mão.
             </p>
           </div>
         ) : (
@@ -527,13 +523,13 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
                 <tr
                   key={p.id}
                   style={{ cursor: 'pointer' }}
-                  onClick={() => void abrirDetalhe(p.project_key)}
+                  onClick={() => void abrir(p.project_key)}
                 >
                   <td>
                     <b>{p.name}</b>
                     <div className="muted small">
                       {p.project_key}
-                      {p.origem === 'central' ? ' · veio da Central' : ''}
+                      {p.origem === 'central' ? ' · da Central' : ' · manual'}
                     </div>
                   </td>
                   <td className="muted">{p.client_name || '—'}</td>
