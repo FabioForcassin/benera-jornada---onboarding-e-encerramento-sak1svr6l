@@ -40,7 +40,7 @@ migrate(
         } catch (_) {}
       }
 
-      const chaves = ['QA-B2', 'QA-PUB', 'QA-ONB', 'QA-MIN', 'QA-CTX', 'QA-SHOT', 'QA-EXC']
+      const chaves = ['QA-P5', 'QA-B2', 'QA-PUB', 'QA-ONB', 'QA-MIN', 'QA-CTX', 'QA-SHOT', 'QA-EXC']
       for (let k = 0; k < chaves.length; k++) {
         const chave = chaves[k]
         try {
