@@ -57,6 +57,13 @@ interface Contexto {
   papel_declarado: string
 }
 
+interface Contexto {
+  consent_contato: boolean
+  consent_depoimento: boolean
+  consent_publicacao: boolean
+  papel_declarado: string
+}
+
 type Valor = { escala?: number; texto?: string; opcao?: string }
 
 /* Blocos por CODIGO, nao por dimensao: agrupar por dimensao jogava as duas abertas no
@@ -109,12 +116,6 @@ const ABERTURA: { titulo: string; intro: string; comentario: boolean; codigos: s
     comentario: true,
     codigos: ['a04', 'a05', 'a06'],
   },
-]
-
-const PAPEIS: { v: string; l: string }[] = [
-  { v: 'sponsor', l: 'Patrocinador do projeto' },
-  { v: 'gestor', l: 'Gestor envolvido' },
-  { v: 'usuario', l: 'Usuário das entregas' },
 ]
 
 const BrandBar = () => (
