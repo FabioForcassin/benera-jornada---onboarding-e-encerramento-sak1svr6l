@@ -54,6 +54,8 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
   const [copiado, setCopiado] = useState('')
   const [sincronizando, setSincronizando] = useState(false)
   const [msgSync, setMsgSync] = useState('')
+  // flag por interlocutor: quem entra na rodada que vou abrir
+  const [marcados, setMarcados] = useState<Record<string, boolean>>({})
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -166,6 +168,9 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
 
   const proj = lista.find((p) => p.project_key === selecionado)
 
+  // ja existe link para este e-mail na rodada aberta?
+  const temLink = (email: string) => links.some((l) => l.email === email)
+
   if (novo)
     return (
       <>
@@ -273,12 +278,13 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
                 <th>Nome</th>
                 <th>E-mail</th>
                 <th>Papel</th>
+                <th>Enviar</th>
               </tr>
             </thead>
             <tbody>
               {interlocutores.length === 0 && (
                 <tr>
-                  <td colSpan={3} style={{ color: 'var(--muted)' }}>
+                  <td colSpan={4} style={{ color: 'var(--muted)' }}>
                     Nenhum interlocutor ainda.
                   </td>
                 </tr>
@@ -297,6 +303,30 @@ export default function Projetos({ ir }: { ir: (rota: string) => void }) {
                           ? 'Gestor'
                           : 'Usuário'}
                     </span>
+                  </td>
+                  <td>
+                    <label
+                      title={
+                        temLink(i.email)
+                          ? 'Link gerado — copie ou abra acima'
+                          : 'Gera o link desta pessoa ao abrir a rodada'
+                      }
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 7,
+                        fontSize: 12,
+                        color: 'var(--muted)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={marcados[i.id] === true}
+                        onChange={(e) => setMarcados((m) => ({ ...m, [i.id]: e.target.checked }))}
+                      />
+                      {temLink(i.email) ? 'link pronto' : 'incluir'}
+                    </label>
                   </td>
                 </tr>
               ))}

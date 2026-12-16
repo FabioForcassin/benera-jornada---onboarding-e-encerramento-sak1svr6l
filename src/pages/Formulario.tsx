@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
+import { Logo as Marca } from '@/components/Logo'
 
 interface Item {
   codigo: string
@@ -78,11 +79,7 @@ const ABERTURA: { titulo: string; nota: string; codigos: string[] }[] = [
 
 const BrandBar = () => (
   <div className="brandbar">
-    <img
-      src="https://benera-central-f167d.goskip.app/assets/logo-branco-B4mDqt_z.png"
-      alt="Benera"
-      style={{ height: 19, width: 'auto' }}
-    />
+    <Marca altura={19} escuro />
     <div>
       <small style={{ marginTop: 2 }}>Remuneração &amp; Desenho Organizacional</small>
     </div>
