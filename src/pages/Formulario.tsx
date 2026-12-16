@@ -318,8 +318,8 @@ export default function Formulario() {
 
             <p className="lead" style={{ marginTop: 20 }}>
               {dados?.momento === 'abertura'
-                ? `São ${dados?.total_obrigatorias} perguntas rápidas, antes de começarmos. Levam cerca de 3 minutos. O que você declarar aqui é a régua do que vamos entregar — no fim, é isso que a gente vai comparar.`
-                : `São ${dados?.total_obrigatorias} perguntas, 4 blocos, cerca de 4 minutos. Não existe resposta certa — o que você apontar aqui é o que muda o próximo projeto.`}
+                ? `${dados?.itens.length} perguntas rápidas, antes de começarmos. Levam cerca de 3 minutos. O que você declarar aqui é a régua do que vamos entregar — no fim, é isso que a gente vai comparar.`
+                : `${dados?.itens.length} perguntas em ${blocos.length} blocos, cerca de 4 minutos. Não existe resposta certa — o que você apontar aqui é o que muda o próximo projeto.`}
             </p>
 
             <div
