@@ -159,7 +159,9 @@ export default function Paginas() {
 
               <div className="card">
                 <div className="kicker">
-                  {momento === 'abertura' ? 'Abertura de projeto' : 'Encerramento de projeto'}
+                  {momento === 'abertura'
+                    ? 'Abertura de projeto'
+                    : 'PESQUISA - ENCERRAMENTO DO PROJETO'}
                 </div>
                 <h1 style={{ marginTop: 10, fontSize: 23 }}>
                   {momento === 'abertura' ? 'Nome do projeto' : 'Nome do projeto'}

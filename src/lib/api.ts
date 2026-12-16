@@ -22,7 +22,7 @@ export const token = (): string => {
 
 export async function api<T>(
   rota: string,
-  opcoes: { metodo?: 'GET' | 'POST' | 'PATCH'; corpo?: unknown; ms?: number } = {},
+  opcoes: { metodo?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; corpo?: unknown; ms?: number } = {},
 ): Promise<T> {
   const { metodo = 'GET', corpo, ms = 20000 } = opcoes
   const ctrl = new AbortController()
