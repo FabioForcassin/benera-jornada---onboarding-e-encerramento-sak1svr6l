@@ -1,14 +1,20 @@
 /* Formulario publico — o que o cliente da Benera abre pelo link.
  *
- * Decisoes de desenho (16/12):
- *  · SEM login. O respondente e C-level de cliente e nao cria conta: o token do
- *    link e a credencial.
- *  · Autosave POR ITEM, nao por bloco. Gravar so ao avancar perdia o que a pessoa
- *    respondeu no bloco atual se ela fechasse a aba no meio.
- *  · Progresso conta OBRIGATORIAS, nao "de N". Com item opcional no bloco, "0 de 4"
- *    nunca fechava e o respondente achava que faltava algo.
- *  · NPS em duas fileiras de 6 e 5: 11 alvos numa linha ficam abaixo do toque minimo.
- *  · Motivo da nota aparece so para quem deu ate 8 — quem esta satisfeito nao perde tempo.
+ * Revisao de 16/12 (inputs do dono):
+ *  · Abertura com SO o logo — sai o "Remuneração & Desenho Organizacional" do topo.
+ *  · Introducao antes das perguntas: por que a pesquisa existe, quantos blocos, quanto tempo.
+ *  · TRES CONSENTIMENTOS marcados ali: contato, depoimento formal, uso de comentario em
+ *    site/redes. Gravam no convite ao clicar "Comecar" (nunca entra na conta do BSE).
+ *  · Aviso de confidencialidade: a resposta E identificada, nao e anonima — dito com
+ *    clareza, sem letra miuda.
+ *  · O PAPEL no projeto e escolhido aqui, nao perguntado: quem chega ja sabe o que foi.
+ *  · Cada bloco abre com um texto que contextualiza; a escala fica AO LADO da pergunta
+ *    (1..5 na mesma linha), porque marcar 5 perguntas virando o olho de bloco em bloco
+ *    e lento.
+ *  · Todo bloco tem espaco para comentario livre, e o fecho tem uma pergunta aberta.
+ *
+ * Decisoes que continuam valendo: sem login (o token e a credencial), autosave POR ITEM,
+ * progresso contando OBRIGATORIAS, NPS em duas fileiras.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -44,49 +50,79 @@ interface Carregado {
   versao: number
 }
 
+interface Contexto {
+  consent_contato: boolean
+  consent_depoimento: boolean
+  consent_publicacao: boolean
+  papel_declarado: string
+}
+
 type Valor = { escala?: number; texto?: string; opcao?: string }
 
-// Blocos por CODIGO, nao por dimensao: agrupar por dimensao jogava as duas abertas
-// no primeiro bloco (a dimensao 'aberto' e uma so). Um item que nao caiba em nenhum
-// bloco cai no ultimo — nunca desaparece.
-const BLOCOS: { titulo: string; nota: string; codigos: string[] }[] = [
+/* Blocos por CODIGO, nao por dimensao: agrupar por dimensao jogava as duas abertas no
+ * primeiro bloco (a dimensao 'aberto' e uma so). Item que nao caiba em nenhum bloco cai
+ * no ultimo — nunca desaparece. O `intro` e o texto que abre o bloco; `comentario` diz se
+ * o bloco ganha a caixa de comentario livre no fim. */
+const BLOCOS: { titulo: string; intro: string; comentario: boolean; codigos: string[] }[] = [
   {
     titulo: 'Sobre o resultado',
-    nota: '',
+    intro:
+      'Para começar, o que ficou de concreto. Esta é a parte que a Benera olha primeiro — e a que mais muda o próximo projeto.',
+    comentario: true,
     codigos: ['q02', 'q02b', 'q03', 'q04', 'q05'],
   },
   {
     titulo: 'Sobre a entrega',
-    nota: '',
+    intro:
+      'Agora as entregas técnicas: escopo, qualidade do material, se o que foi prometido apareceu de fato. Avalie pelo que você viu, não pelo que combinamos.',
+    comentario: true,
     codigos: ['q06', 'q07', 'q08', 'q09'],
   },
   {
     titulo: 'Sobre a condução',
-    nota: 'Aqui queremos saber como foi trabalhar com a gente — não como foi o resultado.',
+    intro:
+      'Aqui é sobre como foi trabalhar com a gente — relação, ritmo, clareza na comunicação. Não é sobre o resultado; é sobre o caminho.',
+    comentario: true,
     codigos: ['q10', 'q11', 'q12', 'q12b', 'q13'],
   },
   {
     titulo: 'Para fechar',
-    nota: 'O que você escrever aqui é o que muda o próximo projeto.',
+    intro:
+      'Uma pergunta aberta e o espaço para o que não caberia em nota. O que você escrever aqui é o que vira ação.',
+    comentario: true,
     codigos: ['q14', 'q15', 'q16'],
   },
 ]
 
-const ABERTURA: { titulo: string; nota: string; codigos: string[] }[] = [
-  { titulo: 'Começando', nota: '', codigos: ['a01', 'a02', 'a03'] },
-  { titulo: 'O que pode atrapalhar', nota: '', codigos: ['a04', 'a05', 'a06'] },
+const ABERTURA: { titulo: string; intro: string; comentario: boolean; codigos: string[] }[] = [
+  {
+    titulo: 'Começando',
+    intro:
+      'Antes de começar, queremos saber o ponto de partida: o que motivou o projeto e o que seria sucesso para você.',
+    comentario: true,
+    codigos: ['a01', 'a02', 'a03'],
+  },
+  {
+    titulo: 'O que pode atrapalhar',
+    intro:
+      'A última parte: o que pode dificultar o caminho. Dizer isso agora é o que evita surpresa depois.',
+    comentario: true,
+    codigos: ['a04', 'a05', 'a06'],
+  },
+]
+
+const PAPEIS: { v: string; l: string }[] = [
+  { v: 'sponsor', l: 'Patrocinador do projeto' },
+  { v: 'gestor', l: 'Gestor envolvido' },
+  { v: 'usuario', l: 'Usuário das entregas' },
 ]
 
 const BrandBar = () => (
   <div className="brandbar">
-    <Marca altura={19} escuro />
-    <div>
-      <small style={{ marginTop: 2 }}>Remuneração &amp; Desenho Organizacional</small>
-    </div>
+    <Marca altura={22} escuro />
   </div>
 )
 
-// o formulario chama a marca em varios estados; um nome so mantem o JSX curto
 const Logo = BrandBar
 
 export default function Formulario() {
@@ -100,6 +136,12 @@ export default function Formulario() {
   const [salvo, setSalvo] = useState(false)
   const [concluido, setConcluido] = useState(false)
   const [comecou, setComecou] = useState(false)
+  const [ctx, setCtx] = useState<Contexto>({
+    consent_contato: false,
+    consent_depoimento: false,
+    consent_publicacao: false,
+    papel_declarado: '',
+  })
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -120,6 +162,19 @@ export default function Formulario() {
         }
         setValores(v)
         if (r.ja_respondido) setConcluido(true)
+        // o que ele ja marcou na abertura volta quando reabre o link
+        try {
+          const c = await api<Contexto>(`/public/jornada/${token}/contexto`)
+          if (!vivo) return
+          setCtx({
+            consent_contato: !!c.consent_contato,
+            consent_depoimento: !!c.consent_depoimento,
+            consent_publicacao: !!c.consent_publicacao,
+            papel_declarado: c.papel_declarado || r.papel || '',
+          })
+        } catch {
+          setCtx((x) => ({ ...x, papel_declarado: x.papel_declarado || r.papel || '' }))
+        }
       } catch {
         if (vivo) setErro('Este link não está mais disponível. Peça um novo à Benera.')
       } finally {
@@ -132,8 +187,6 @@ export default function Formulario() {
     }
   }, [token])
 
-  // Salva UM item assim que ele muda. E o autosave real: fechar a aba no meio do
-  // bloco nao perde nada.
   const gravar = useCallback(
     async (codigo: string, v: Valor) => {
       if (!token) return
@@ -165,20 +218,18 @@ export default function Formulario() {
     [token],
   )
 
-  // reflete na tela na hora e grava em seguida (a tela nunca espera a rede)
   const set = (codigo: string, v: Valor) => {
     setValores((prev) => ({ ...prev, [codigo]: { ...prev[codigo], ...v } }))
     void gravar(codigo, { ...valores[codigo], ...v })
   }
-  // o motivo da nota (q02b) so existe depois que o NPS foi dado e se ele for <= 8:
-  // por isso o item pode aparecer DEPOIS de um POST. Recarrega quando muda o NPS.
+
   const recarregarItens = useCallback(async () => {
     if (!token) return
     try {
       const r = await api<Carregado>(`/public/jornada/${token}`)
       setDados((d) => (d ? { ...d, itens: r.itens, total_obrigatorias: r.total_obrigatorias } : r))
     } catch {
-      /* silencioso: o item aparece no proximo avanco */
+      /* silencioso */
     }
   }, [token])
 
@@ -194,18 +245,41 @@ export default function Formulario() {
     const restantes = dados.itens.filter((i) => !usados.has(i.codigo))
     if (restantes.length) {
       if (out.length) out[out.length - 1].itens.push(...restantes)
-      else out.push({ titulo: 'Perguntas', nota: '', codigos: [], itens: restantes })
+      else
+        out.push({
+          titulo: 'Perguntas',
+          intro: '',
+          comentario: true,
+          codigos: [],
+          itens: restantes,
+        })
     }
     return out.filter((b) => b.itens.length > 0)
   }, [dados])
 
   const blocoAtual = blocos[passo]
-  const respondidas = (itens: Item[]) => itens.filter((i) => preenchido(valores[i.codigo])).length
   const preenchido = (v?: Valor) =>
     !!v && (v.escala !== undefined || (v.texto || '').trim().length > 0 || !!v.opcao)
-
   const faltamNoBloco = (itens: Item[]) =>
     itens.filter((i) => i.obrigatoria && !preenchido(valores[i.codigo]))
+
+  // "Começar" grava os consentimentos e o papel ANTES da primeira pergunta.
+  const comecar = async () => {
+    if (!token) return
+    if (!ctx.papel_declarado) {
+      setErro('Diga qual foi o seu papel no projeto para continuar.')
+      return
+    }
+    setErro(null)
+    try {
+      await api(`/public/jornada/${token}/contexto`, { metodo: 'POST', corpo: ctx })
+    } catch {
+      setErro('Não conseguimos registrar suas escolhas agora. Tente novamente.')
+      return
+    }
+    setComecou(true)
+    window.scrollTo({ top: 0 })
+  }
 
   const avancar = async () => {
     if (!token || !blocoAtual) return
@@ -224,7 +298,6 @@ export default function Formulario() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    // ultimo bloco: manda tudo e finaliza
     setSalvando(true)
     try {
       const respostas = Object.entries(valores)
@@ -301,6 +374,9 @@ export default function Formulario() {
     )
 
   // ---------------------------------------------------------------- abertura
+  const totalPerguntas = dados?.itens.length || 0
+  const minutos = Math.max(2, Math.round(totalPerguntas * 0.35))
+
   if (!comecou)
     return (
       <div className="pub">
@@ -318,45 +394,24 @@ export default function Formulario() {
 
             <p className="lead" style={{ marginTop: 20 }}>
               {dados?.momento === 'abertura'
-                ? `${dados?.itens.length} perguntas rápidas, antes de começarmos. Levam cerca de 3 minutos. O que você declarar aqui é a régua do que vamos entregar — no fim, é isso que a gente vai comparar.`
-                : `${dados?.itens.length} perguntas em ${blocos.length} blocos, cerca de 4 minutos. Não existe resposta certa — o que você apontar aqui é o que muda o próximo projeto.`}
+                ? 'Esta pesquisa é o ponto de partida do seu projeto. O que você apontar aqui é a régua do que vamos entregar — e no encerramento voltamos a estas mesmas perguntas para comparar o que foi prometido com o que foi percebido.'
+                : 'Esta pesquisa é importante para a Benera. É com ela que continuamos evoluindo nossos produtos e serviços e entendemos, de verdade, como foi a sua experiência ao longo do projeto.'}
+            </p>
+            <p className="lead" style={{ marginTop: 12 }}>
+              São <b>{totalPerguntas} perguntas</b> em <b>{blocos.length} blocos</b>, e você vai
+              gastar cerca de <b>{minutos} minutos</b>. Não existe resposta certa: o que você
+              apontar é o que muda o próximo projeto. Cada bloco salva sozinho — se precisar parar,
+              volta pelo mesmo link e continua de onde estava.
             </p>
 
+            {/* --- confidencialidade: dito na cara, nao em letra miuda */}
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3,1fr)',
-                gap: 10,
-                marginTop: 22,
-              }}
-            >
-              {[
-                ['~4 min', 'de tempo'],
-                [String(blocos.length), 'blocos'],
-                ['salva', 'ao responder'],
-              ].map(([v, l]) => (
-                <div
-                  key={l}
-                  style={{
-                    padding: '13px 14px',
-                    borderRadius: 10,
-                    background: '#f4f2ec',
-                    border: '1px solid #e6e3da',
-                  }}
-                >
-                  <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>{v}</div>
-                  <div style={{ fontSize: 11, color: '#6b7280', marginTop: 1 }}>{l}</div>
-                </div>
-              ))}
-            </div>
-
-            <div
-              style={{
-                marginTop: 18,
-                padding: 15,
-                borderRadius: 10,
-                background: '#f0f7ff',
-                border: '1px solid #c7ddf2',
+                marginTop: 20,
+                padding: '15px 16px',
+                borderRadius: 12,
+                background: '#faf8f2',
+                border: '1px solid #e8e2d2',
               }}
             >
               <div
@@ -365,26 +420,154 @@ export default function Formulario() {
                   fontWeight: 700,
                   letterSpacing: '0.1em',
                   textTransform: 'uppercase',
-                  color: '#0c4a6e',
-                  marginBottom: 5,
+                  color: '#8a6a2a',
+                  marginBottom: 6,
                 }}
               >
-                Quem lê o que você escrever
+                Confidencial — e identificada
               </div>
-              <p style={{ fontSize: 12.5, color: '#0c4a6e', lineHeight: 1.55, margin: 0 }}>
-                O sócio responsável pela Benera. A resposta é identificada — não é anônima — porque
-                é assim que conseguimos voltar e tratar o que não funcionou. Se você apontar algo
-                crítico, o sócio entra em contato em até 48 horas.
+              <p style={{ fontSize: 12.5, color: '#4b4234', lineHeight: 1.6, margin: 0 }}>
+                Esta pesquisa <b>não é anônima</b>. Suas respostas são identificadas e compõem o
+                banco de dados da Benera, com o seu nome, para que a gente possa voltar e tratar o
+                que não funcionou.
+              </p>
+              <p style={{ fontSize: 12.5, color: '#4b4234', lineHeight: 1.6, margin: '9px 0 0' }}>
+                O que você escrever é tratado como informação confidencial: fica restrito ao sócio
+                responsável e não é publicado, citado ou usado em site, redes sociais ou material
+                comercial <b>a menos que você autorize abaixo</b>. Você pode responder sem autorizar
+                nada — e sua resposta vale do mesmo jeito.
               </p>
             </div>
 
+            {/* --- tres consentimentos */}
+            <div style={{ marginTop: 20 }}>
+              <div
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  color: '#6b7280',
+                  marginBottom: 10,
+                }}
+              >
+                Autorizações (marque o que você quiser)
+              </div>
+              {[
+                {
+                  k: 'consent_contato' as const,
+                  t: 'Pode entrar em contato comigo',
+                  d: 'Para esclarecer ou aprofundar algum ponto deste feedback.',
+                },
+                {
+                  k: 'consent_depoimento' as const,
+                  t: 'Toparia fazer um depoimento formal',
+                  d: 'Um relato mais estruturado sobre o projeto, com seu nome e sua empresa.',
+                },
+                {
+                  k: 'consent_publicacao' as const,
+                  t: 'Autorizo usar meus comentários no site e nas redes da Benera',
+                  d: 'Trechos da sua avaliação, publicados com identificação.',
+                },
+              ].map((o) => (
+                <label
+                  key={o.k}
+                  style={{
+                    display: 'flex',
+                    gap: 11,
+                    padding: '11px 13px',
+                    borderRadius: 10,
+                    border: ctx[o.k] ? '1px solid #14713f' : '1px solid #e0ddd4',
+                    background: ctx[o.k] ? '#f2f9f5' : '#fff',
+                    marginBottom: 8,
+                    cursor: 'pointer',
+                    alignItems: 'flex-start',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={ctx[o.k]}
+                    onChange={(e) => setCtx((c) => ({ ...c, [o.k]: e.target.checked }))}
+                    style={{ width: 17, height: 17, marginTop: 1, accentColor: '#14713f' }}
+                  />
+                  <span>
+                    <span
+                      style={{
+                        display: 'block',
+                        fontSize: 13.5,
+                        fontWeight: 600,
+                        color: '#111827',
+                      }}
+                    >
+                      {o.t}
+                    </span>
+                    <span
+                      style={{ display: 'block', fontSize: 12, color: '#6b7280', marginTop: 1 }}
+                    >
+                      {o.d}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {/* --- papel declarado */}
+            <div style={{ marginTop: 20 }}>
+              <div
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  color: '#6b7280',
+                  marginBottom: 8,
+                }}
+              >
+                Qual foi o seu papel no projeto? <span style={{ color: '#c02617' }}>*</span>
+              </div>
+              <div style={{ display: 'grid', gap: 7 }}>
+                {PAPEIS.map((p) => (
+                  <button
+                    key={p.v}
+                    type="button"
+                    onClick={() => setCtx((c) => ({ ...c, papel_declarado: p.v }))}
+                    style={{
+                      textAlign: 'left',
+                      padding: '11px 14px',
+                      borderRadius: 10,
+                      border:
+                        ctx.papel_declarado === p.v ? '1px solid #0f172a' : '1px solid #d5d1c6',
+                      background: ctx.papel_declarado === p.v ? '#0f172a' : '#fff',
+                      color: ctx.papel_declarado === p.v ? '#fff' : '#374151',
+                      fontSize: 13.5,
+                      fontWeight: ctx.papel_declarado === p.v ? 600 : 400,
+                    }}
+                  >
+                    {p.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {erro && (
+              <div
+                className="aviso crit"
+                style={{ marginTop: 16, background: '#fce6e2', color: '#b3271a', border: 0 }}
+              >
+                {erro}
+              </div>
+            )}
+
             <button
-              onClick={() => setComecou(true)}
+              onClick={() => void comecar()}
               className="btn p"
               style={{ width: '100%', height: 46, marginTop: 22, fontSize: 14.5 }}
             >
               Começar
             </button>
+            <p style={{ fontSize: 11, color: '#9a948a', marginTop: 10, textAlign: 'center' }}>
+              Ao clicar em começar, suas escolhas acima são registradas junto com a pesquisa.
+            </p>
           </div>
           <div className="foot">© 2026 Benera Consultoria</div>
         </div>
@@ -395,6 +578,7 @@ export default function Formulario() {
   const progresso = Math.round((passo / blocos.length) * 100)
   const obrigNoBloco = blocoAtual.itens.filter((i) => i.obrigatoria).length
   const okNoBloco = obrigNoBloco - faltamNoBloco(blocoAtual.itens).length
+  const codComentario = `comentario_${passo + 1}`
 
   return (
     <div className="pub">
@@ -415,25 +599,26 @@ export default function Formulario() {
 
         <div className="card">
           <h2 style={{ fontSize: 19, color: '#0f172a' }}>{blocoAtual.titulo}</h2>
-          {blocoAtual.nota && (
-            <p className="lead" style={{ fontSize: 12.5, marginTop: 5, color: '#6b7280' }}>
-              {blocoAtual.nota}
+          {blocoAtual.intro && (
+            <p className="lead" style={{ fontSize: 12.8, marginTop: 6, color: '#6b7280' }}>
+              {blocoAtual.intro}
             </p>
           )}
 
           <div style={{ marginTop: 8 }}>
             {blocoAtual.itens.map((item) => {
               const v = valores[item.codigo] || {}
+              const comEscala = item.tipo === 'escala5'
               return (
-                <div className="q" key={item.codigo}>
+                <div className={comEscala ? 'q grid5' : 'q'} key={item.codigo}>
                   <div className="tx">
                     {item.pergunta}
                     {item.obrigatoria && <span className="req">*</span>}
+                    {item.ajuda && <div className="hp">{item.ajuda}</div>}
                   </div>
-                  {item.ajuda && <div className="hp">{item.ajuda}</div>}
 
                   {item.tipo === 'escala5' && (
-                    <>
+                    <div className="lado">
                       <div className="esc5">
                         {[1, 2, 3, 4, 5].map((n) => (
                           <button
@@ -452,7 +637,7 @@ export default function Formulario() {
                           <span>{item.rotulo_5}</span>
                         </div>
                       )}
-                    </>
+                    </div>
                   )}
 
                   {item.tipo === 'escala10' && (
@@ -468,9 +653,6 @@ export default function Formulario() {
                             }
                             onClick={async () => {
                               set(item.codigo, { escala: n })
-                              // O motivo da nota (q02b) pode passar a existir agora. Recarregar
-                              // so DEPOIS de a gravacao terminar: disparar junto era corrida e
-                              // o item nao aparecia.
                               await gravar(item.codigo, { escala: n })
                               setValores((prev) => ({ ...prev, [item.codigo]: { escala: n } }))
                               await recarregarItens()
@@ -519,6 +701,32 @@ export default function Formulario() {
               )
             })}
           </div>
+
+          {/* comentario livre por bloco: o que nao caberia em nota */}
+          {blocoAtual.comentario && (
+            <div className="coment">
+              <div
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: '#857f76',
+                  marginBottom: 6,
+                }}
+              >
+                Quer comentar algo deste bloco? (opcional)
+              </div>
+              <textarea
+                value={valores[codComentario]?.texto || ''}
+                placeholder="O que não caberia em nota — um ponto específico, um contexto, uma sugestão."
+                onChange={(e) =>
+                  setValores((p) => ({ ...p, [codComentario]: { texto: e.target.value } }))
+                }
+                onBlur={(e) => void gravar(codComentario, { texto: e.target.value })}
+              />
+            </div>
+          )}
 
           {erro && (
             <div

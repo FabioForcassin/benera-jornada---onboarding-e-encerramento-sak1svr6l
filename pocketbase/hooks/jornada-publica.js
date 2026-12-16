@@ -204,7 +204,11 @@ routerAdd('POST', '/public/jornada/{token}', (e) => {
   for (let i = 0; i < respostas.length; i++) {
     const r = respostas[i] || {}
     const cod = String(r.codigo || '').trim()
-    if (!cod || !permitidos[cod]) continue
+    // comentario_N e a caixa livre do bloco N: nao e item do instrumento, mas tambem
+    // nao e resposta solta — guarda no mesmo lugar, com codigo proprio, para o painel
+    // conseguir mostrar o comentario junto do bloco que o gerou.
+    const ehComentario = cod.indexOf('comentario_') === 0
+    if (!cod || (!permitidos[cod] && !ehComentario)) continue
 
     // uma resposta por convite+codigo: reenvio atualiza, nao duplica
     let rec = null
