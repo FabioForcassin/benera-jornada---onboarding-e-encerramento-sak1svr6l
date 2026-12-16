@@ -729,6 +729,30 @@ table.t tr:hover td {
 .q.grid5 .lado .esc5 {
   margin-top: 0;
 }
+/* ONBOARDING e outro trabalho: e texto livre, nao nota. Sem escala para ancorar o
+   olho, o peso tem que ir para a pergunta e para o espaco de escrita — por isso o
+   bloco de pergunta ganha respiro, um filete a esquerda e area de escrita alta.
+   As duas pesquisas continuam com a MESMA logica de blocos; muda so a forma. */
+.q.qaberto {
+  padding: 20px 0 22px 16px;
+  border-left: 2px solid #e8e5dc;
+}
+.q.qaberto .tx {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.q.qaberto textarea {
+  min-height: 108px;
+  background: #fcfbf8;
+  line-height: 1.6;
+}
+.q.qaberto:focus-within {
+  border-left-color: #0f172a;
+}
+.q.qaberto textarea:focus {
+  background: #fff;
+}
+
 .q.grid5 .lado .rot {
   margin-top: 6px;
   font-size: 10.5px;

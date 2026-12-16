@@ -609,8 +609,14 @@ export default function Formulario() {
             {blocoAtual.itens.map((item) => {
               const v = valores[item.codigo] || {}
               const comEscala = item.tipo === 'escala5'
+              const abertura = dados?.momento === 'abertura'
               return (
-                <div className={comEscala ? 'q grid5' : 'q'} key={item.codigo}>
+                <div
+                  className={
+                    (comEscala ? 'q grid5' : 'q') + (abertura && !comEscala ? ' qaberto' : '')
+                  }
+                  key={item.codigo}
+                >
                   <div className="tx">
                     {item.pergunta}
                     {item.obrigatoria && <span className="req">*</span>}
