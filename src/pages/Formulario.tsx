@@ -169,7 +169,6 @@ export default function Formulario() {
     setValores((prev) => ({ ...prev, [codigo]: { ...prev[codigo], ...v } }))
     void gravar(codigo, { ...valores[codigo], ...v })
   }
-
   // o motivo da nota (q02b) so existe depois que o NPS foi dado e se ele for <= 8:
   // por isso o item pode aparecer DEPOIS de um POST. Recarrega quando muda o NPS.
   const recarregarItens = useCallback(async () => {
@@ -466,10 +465,14 @@ export default function Formulario() {
                               (v.escala === n ? 'on ' : '') +
                               (n <= 6 ? 'detr' : n >= 9 ? 'prom' : '')
                             }
-                            onClick={() => {
+                            onClick={async () => {
                               set(item.codigo, { escala: n })
-                              // o motivo da nota pode passar a existir agora: recarrega
-                              void recarregarItens()
+                              // O motivo da nota (q02b) pode passar a existir agora. Recarregar
+                              // so DEPOIS de a gravacao terminar: disparar junto era corrida e
+                              // o item nao aparecia.
+                              await gravar(item.codigo, { escala: n })
+                              setValores((prev) => ({ ...prev, [item.codigo]: { escala: n } }))
+                              await recarregarItens()
                             }}
                           >
                             {n}
