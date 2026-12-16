@@ -114,8 +114,12 @@ export default function Paginas() {
   const semBloco = itens.filter((i) => !blocos.some((b) => b.codigos.includes(i.codigo)))
   if (semBloco.length && blocos.length) blocos[blocos.length - 1].itens.push(...semBloco)
 
-  const obrig = itens.filter((i) => i.obrigatoria && !i.condicional).length
-  const minutos = Math.max(2, Math.round(itens.length * 0.35))
+  // conta igual ao link real: o item condicional (q02b) so aparece depois que o NPS
+  // foi respondido e se a nota for baixa. Contar ele aqui fazia a previa prometer 17
+  // perguntas enquanto o cliente recebia 16.
+  const visiveisAgora = itens.filter((i) => !i.condicional)
+  const obrig = visiveisAgora.filter((i) => i.obrigatoria).length
+  const minutos = Math.max(2, Math.round(visiveisAgora.length * 0.35))
   const aberto = momento === 'abertura'
 
   return (
@@ -155,7 +159,7 @@ export default function Paginas() {
           <div style={{ display: 'flex', gap: 20, paddingBottom: 3 }}>
             <div>
               <div style={{ fontSize: 20, fontWeight: 600 }} className="num">
-                {itens.length}
+                {visiveisAgora.length}
               </div>
               <div className="muted small">perguntas</div>
             </div>
@@ -189,7 +193,7 @@ export default function Paginas() {
                 projeto="Nome do projeto"
                 cliente="Nome do cliente"
                 respondente="Nome do respondente"
-                totalPerguntas={itens.length}
+                totalPerguntas={visiveisAgora.length}
                 totalBlocos={blocos.length}
                 minutos={minutos}
                 ctx={ctx}
