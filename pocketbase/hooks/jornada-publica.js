@@ -109,6 +109,8 @@ routerAdd('GET', '/public/jornada/{token}', (e) => {
       rotulo_5: it.getString('rotulo_5'),
       obrigatoria: it.getBool('obrigatoria'),
       invertida: it.getBool('invertida'),
+      permite_na: it.getBool('permite_na'),
+      rotulo_na: it.getString('rotulo_na'),
       ordem: it.getInt('ordem'),
     })
   }
@@ -190,14 +192,17 @@ routerAdd('POST', '/public/jornada/{token}', (e) => {
   } catch (_) {}
   const permitidos = {}
   const ehNps = {}
+  const aceitaNa = {}
   for (let i = 0; i < itens.length; i++) {
     const it = itens[i]
     const alvo = it.getString('papel_alvo')
     if (alvo && alvo !== papel) continue
-    permitidos[it.getString('codigo')] = true
+    const cod = it.getString('codigo')
+    permitidos[cod] = true
     if (it.getString('dimensao') === 'nps' && it.getString('tipo') === 'escala10') {
-      ehNps[it.getString('codigo')] = true
+      ehNps[cod] = true
     }
+    if (it.getBool('permite_na')) aceitaNa[cod] = true
   }
 
   let gravadas = 0
@@ -216,10 +221,6 @@ routerAdd('POST', '/public/jornada/{token}', (e) => {
     // uma resposta por convite+codigo: reenvio atualiza, nao duplica
     let rec = null
     try {
-      rec = $app.findFirstRecordByData('pesquisa_resposta', 'convite_id', convite.id)
-      rec = null
-    } catch (_) {}
-    try {
       const achados = $app.findRecordsByFilter(
         'pesquisa_resposta',
         'convite_id = {:c} && codigo = {:k}',
@@ -237,15 +238,40 @@ routerAdd('POST', '/public/jornada/{token}', (e) => {
       rec.set('project_key', projectKey)
     }
 
-    if (r.valor_escala !== undefined && r.valor_escala !== null && r.valor_escala !== '') {
+    // ---- "nao sei / nao se aplica" (decisao do dono, 16/12)
+    // Grava como OPCAO ('na') e APAGA a escala. Assim a resposta existe (o item conta
+    // como respondido, nao trava o avanco) mas nao entra em nenhuma media: o motor de
+    // pontuacao le so valor_escala, entao a dimensao fica sem essa resposta, como se
+    // nao tivesse sido dada. Zero silencioso faria um projeto sem vivencia parecer
+    // pessimo; media inventada faria parecer bom sem dado.
+    let escolheuNa = false
+    if (String(r.valor_opcao || '') === 'na' && aceitaNa[cod]) {
+      rec.set('valor_escala', 0)
+      rec.set('valor_opcao', 'na')
+      if (r.valor_texto !== undefined) rec.set('valor_texto', String(r.valor_texto).slice(0, 4000))
+      escolheuNa = true
+    }
+
+    if (
+      !escolheuNa &&
+      r.valor_escala !== undefined &&
+      r.valor_escala !== null &&
+      r.valor_escala !== ''
+    ) {
       const v = Math.floor(Number(r.valor_escala))
       // NPS e 0..10; as demais escalas sao 1..5. Cortar fora disso e dado invalido.
       if (ehNps[cod]) {
         if (v >= 0 && v <= 10) rec.set('valor_escala', v)
       } else if (v >= 1 && v <= 5) rec.set('valor_escala', v)
+      // numero escolhido apaga o "na" anterior
+      if (rec.getString('valor_opcao') === 'na') rec.set('valor_opcao', '')
     }
-    if (r.valor_texto !== undefined) rec.set('valor_texto', String(r.valor_texto).slice(0, 4000))
-    if (r.valor_opcao !== undefined) rec.set('valor_opcao', String(r.valor_opcao).slice(0, 300))
+    if (r.valor_texto !== undefined && !escolheuNa) {
+      rec.set('valor_texto', String(r.valor_texto).slice(0, 4000))
+    }
+    if (r.valor_opcao !== undefined && !escolheuNa) {
+      rec.set('valor_opcao', String(r.valor_opcao).slice(0, 300))
+    }
     rec.set('salvo_em', new Date().toISOString().replace('T', ' ').replace('Z', ''))
     $app.save(rec)
     gravadas++

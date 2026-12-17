@@ -4,6 +4,10 @@
  * edita redação/escala/obrigatoriedade, INCLUI pergunta nova, EXCLUI e reordena — nas
  * duas pesquisas (abertura e encerramento).
  *
+ * AGRUPADO POR BLOCO (16/12): a lista repete a mesma divisão que o respondente vê, com
+ * título e texto de abertura de cada bloco. Sem isso ele editava sem saber onde a
+ * pergunta cai — e pergunta nova ia sempre para o último bloco sem aviso.
+ *
  * O CÓDIGO (q02, a01) nunca é digitado: o servidor gera o próximo livre. É a âncora da
  * pontuação — a resposta é gravada por código, então código inventado quebraria a conta
  * de rodadas antigas.
@@ -15,6 +19,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/lib/api'
+import { baseDe } from '@/lib/blocos'
 
 interface Item {
   id: string
@@ -32,6 +37,8 @@ interface Item {
   ordem: number
   obrigatoria: boolean
   invertida: boolean
+  permite_na?: boolean
+  rotulo_na?: string
   ativa: boolean
 }
 
@@ -159,6 +166,28 @@ function Campos({
           <span style={{ margin: 0 }}>Resposta obrigatória</span>
         </label>
       </div>
+
+      {(v.tipo === 'escala5' || v.tipo === 'escala10') && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <label className="f" style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <input
+              type="checkbox"
+              checked={!!v.permite_na}
+              onChange={(e) => set({ permite_na: e.target.checked })}
+              style={{ width: 16, height: 16 }}
+            />
+            <span style={{ margin: 0 }}>Oferece "não sei / não se aplica"</span>
+          </label>
+          <label className="f">
+            <span>Texto desse botão</span>
+            <input
+              value={v.rotulo_na || ''}
+              placeholder="Não sei / não se aplica"
+              onChange={(e) => set({ rotulo_na: e.target.value })}
+            />
+          </label>
+        </div>
+      )}
     </>
   )
 }
@@ -274,14 +303,45 @@ export default function Instrumento() {
   const ativas = doMomento.filter((i) => i.ativa)
   const inativas = doMomento.filter((i) => !i.ativa)
 
+  // agrupa por BLOCO na ordem em que o respondente vê. Pergunta nova, que ainda não tem
+  // bloco, aparece numa faixa própria no fim — some nunca.
+  const grupos = (() => {
+    const base = baseDe(momento)
+    const usados = new Set<string>()
+    const out = base.map((b, idx) => {
+      const meus = ativas.filter((i) => b.codigos.includes(i.codigo))
+      meus.forEach((i) => usados.add(i.codigo))
+      return {
+        chave: b.titulo + idx,
+        numero: idx + 1,
+        titulo: b.titulo,
+        intro: b.intro,
+        caixa: !!b.caixa,
+        itens: meus,
+      }
+    })
+    const soltos = ativas.filter((i) => !usados.has(i.codigo))
+    if (soltos.length) {
+      out.push({
+        chave: 'soltos',
+        numero: base.length + 1,
+        titulo: 'Ainda sem bloco',
+        intro: 'Perguntas novas caem no último bloco da pesquisa. Aqui você vê quais são.',
+        caixa: false,
+        itens: soltos,
+      })
+    }
+    return out.filter((g) => g.caixa || g.itens.length > 0)
+  })()
+
   return (
     <>
       <div className="ph">
         <div>
           <h1>Instrumento</h1>
           <p>
-            As perguntas que o cliente responde. Editar aqui muda a pesquisa de verdade, sem código
-            novo. Pode incluir, excluir e reordenar — nas duas pesquisas.
+            As perguntas que o cliente responde, agrupadas pelos mesmos blocos que ele vê. Editar
+            aqui muda a pesquisa de verdade, sem código novo.
           </p>
         </div>
         <span className="sp" />
@@ -320,7 +380,8 @@ export default function Instrumento() {
         <div className="card" style={{ marginBottom: 14, borderColor: 'var(--accent)' }}>
           <h2>Nova pergunta em {momento === 'abertura' ? 'Onboarding' : 'Encerramento'}</h2>
           <p className="sub">
-            O código é gerado automaticamente e entra no fim da lista. Depois você pode reordenar.
+            O código é gerado automaticamente e a pergunta entra no fim da lista — no último bloco.
+            Depois você pode reordenar.
           </p>
           <Campos v={novo} set={(p) => setNovo((x) => ({ ...x, ...p }))} />
           <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
@@ -355,25 +416,48 @@ export default function Instrumento() {
             </tr>
           </thead>
           <tbody>
-            {ativas.map((i) => (
-              <ItemRow
-                key={i.id}
-                i={i}
-                editando={editando === i.codigo}
-                rascunho={rascunho}
-                setRascunho={setRascunho}
-                aoEditar={() => {
-                  setEditando(editando === i.codigo ? null : i.codigo)
-                  setRascunho({})
-                }}
-                aoSalvar={(conf) => void salvar(i.codigo, conf)}
-                aoExcluir={() => setConfirmando(i.codigo)}
-                confirmando={confirmando === i.codigo}
-                aoConfirmar={() => void excluir(i.codigo)}
-                aoCancelarConfirmacao={() => setConfirmando(null)}
-                aoMover={(d) => void mover(i.codigo, d)}
-                erroTemResposta={erro.includes('já tem respostas')}
-              />
+            {grupos.map((g) => (
+              <>
+                {/* MARCAÇÃO DE BLOCO: repete o título e a intro do bloco exatamente como
+                    o respondente vê. Se divergir, ele edita no escuro. */}
+                <tr key={'bl-' + g.chave}>
+                  <td colSpan={8} className="faixabloco">
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 9 }}>
+                      <span className="etq">Bloco {g.numero}</span>
+                      <b>{g.titulo}</b>
+                      {g.caixa && <span className="chip">caixa aberta, sem pergunta</span>}
+                      <span className="muted small" style={{ marginLeft: 'auto' }}>
+                        {g.itens.length} pergunta{g.itens.length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                    {g.intro && (
+                      <div className="muted small" style={{ marginTop: 3 }}>
+                        {g.intro}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+                {g.itens.map((i) => (
+                  <ItemRow
+                    key={i.id}
+                    i={i}
+                    editando={editando === i.codigo}
+                    rascunho={rascunho}
+                    setRascunho={setRascunho}
+                    aoEditar={() => {
+                      setEditando(editando === i.codigo ? null : i.codigo)
+                      setRascunho({})
+                    }}
+                    aoSalvar={(conf) => void salvar(i.codigo, conf)}
+                    aoExcluir={() => setConfirmando(i.codigo)}
+                    confirmando={confirmando === i.codigo}
+                    aoConfirmar={() => void excluir(i.codigo)}
+                    aoCancelarConfirmacao={() => setConfirmando(null)}
+                    aoMover={(d) => void mover(i.codigo, d)}
+                    erroTemResposta={erro.includes('já tem respostas')}
+                  />
+                ))}
+              </>
             ))}
             {ativas.length === 0 && (
               <tr>
@@ -471,6 +555,11 @@ function ItemRow({
           {i.condicional && (
             <span className="chip warn" style={{ marginTop: 5 }}>
               aparece se {i.condicional}
+            </span>
+          )}
+          {i.permite_na && (
+            <span className="chip" style={{ marginTop: 5, marginLeft: 5 }}>
+              oferece "não sei"
             </span>
           )}
         </td>

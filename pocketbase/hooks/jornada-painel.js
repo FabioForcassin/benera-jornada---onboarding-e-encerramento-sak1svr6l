@@ -420,6 +420,8 @@ routerAdd(
         ordem: it.getInt('ordem'),
         obrigatoria: it.getBool('obrigatoria'),
         invertida: it.getBool('invertida'),
+        permite_na: it.getBool('permite_na'),
+        rotulo_na: it.getString('rotulo_na'),
         ativa: it.getBool('ativa'),
       })
     }
@@ -473,6 +475,8 @@ routerAdd(
     if (body.ordem !== undefined) rec.set('ordem', Number(body.ordem))
     if (body.obrigatoria !== undefined) rec.set('obrigatoria', !!body.obrigatoria)
     if (body.invertida !== undefined) rec.set('invertida', !!body.invertida)
+    if (body.permite_na !== undefined) rec.set('permite_na', !!body.permite_na)
+    if (body.rotulo_na !== undefined) rec.set('rotulo_na', String(body.rotulo_na))
     if (body.ativa !== undefined) rec.set('ativa', !!body.ativa)
     rec.set('versao', rec.getInt('versao') + 1)
     $app.save(rec)

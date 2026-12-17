@@ -12,6 +12,10 @@
  *
  * Regras que continuam valendo: sem login (o token e a credencial), autosave POR ITEM,
  * progresso contando OBRIGATORIAS, NPS em duas fileiras.
+ *
+ * "NAO SEI / NAO SE APLICA" (16/12): aparece ao lado da escala quando o item permite.
+ * E uma resposta VALIDA — conta como respondida e libera o avanco — mas vai sem nota, e
+ * por isso nao entra em nenhuma media. Chutar um numero para poder avancar seria pior.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -31,6 +35,8 @@ interface Item {
   rotulo_5: string
   obrigatoria: boolean
   invertida: boolean
+  permite_na?: boolean
+  rotulo_na?: string
   ordem: number
 }
 
@@ -132,7 +138,9 @@ export default function Formulario() {
             respostas: [
               {
                 codigo,
-                valor_escala: v.escala ?? null,
+                // "nao sei / nao se aplica" vai como opcao e SEM escala: o servidor
+                // grava a resposta (conta como respondida) e o motor ignora na media.
+                valor_escala: v.opcao === 'na' ? null : (v.escala ?? null),
                 valor_texto: v.texto ?? '',
                 valor_opcao: v.opcao ?? '',
               },
@@ -216,7 +224,7 @@ export default function Formulario() {
         .filter(([, v]) => preenchido(v))
         .map(([codigo, v]) => ({
           codigo,
-          valor_escala: v.escala ?? null,
+          valor_escala: v.opcao === 'na' ? null : (v.escala ?? null),
           valor_texto: v.texto ?? '',
           valor_opcao: v.opcao ?? '',
         }))
@@ -404,8 +412,8 @@ export default function Formulario() {
                             <button
                               key={n}
                               type="button"
-                              className={v.escala === n ? 'on' : ''}
-                              onClick={() => set(item.codigo, { escala: n })}
+                              className={v.escala === n && v.opcao !== 'na' ? 'on' : ''}
+                              onClick={() => set(item.codigo, { escala: n, opcao: '' })}
                             >
                               {n}
                             </button>
@@ -416,6 +424,22 @@ export default function Formulario() {
                             <span>{item.rotulo_1}</span>
                             <span>{item.rotulo_5}</span>
                           </div>
+                        )}
+                        {item.permite_na && (
+                          <button
+                            type="button"
+                            className={'na' + (v.opcao === 'na' ? ' on' : '')}
+                            onClick={() =>
+                              set(
+                                item.codigo,
+                                v.opcao === 'na'
+                                  ? { opcao: '' }
+                                  : { opcao: 'na', escala: undefined },
+                              )
+                            }
+                          >
+                            {item.rotulo_na || 'Não sei / não se aplica'}
+                          </button>
                         )}
                       </div>
                     )}

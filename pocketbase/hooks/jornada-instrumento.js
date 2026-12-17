@@ -77,6 +77,8 @@ routerAdd(
     rec.set('ordem', Number(body.ordem) || maiorOrdem + 1)
     rec.set('obrigatoria', body.obrigatoria === undefined ? false : !!body.obrigatoria)
     rec.set('invertida', !!body.invertida)
+    rec.set('permite_na', body.permite_na === undefined ? false : !!body.permite_na)
+    rec.set('rotulo_na', String(body.rotulo_na || 'Não sei / não se aplica'))
     rec.set('ativa', true)
     rec.set('versao', 1)
     $app.save(rec)

@@ -757,6 +757,34 @@ table.t tr:hover td {
   margin-top: 6px;
   font-size: 10.5px;
 }
+/* "NAO SEI / NAO SE APLICA": linha propria, discreta, abaixo da escala. Nao e um sexto
+   botao da escala — se ficasse na mesma fileira, o olho leria como nota "6". Fica
+   apagada de proposito: e saida de quem nao tem vivencia, nao atalho para quem tem. */
+.esc5 + .rot + .na,
+.lado .na {
+  margin-top: 9px;
+  width: 100%;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px dashed #d5d1c6;
+  background: transparent;
+  color: #6b7280;
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: all 0.12s var(--ease);
+}
+.lado .na:hover {
+  border-color: #0f172a;
+  color: #111827;
+  background: #faf9f5;
+}
+.lado .na.on {
+  border: 1px solid #0f172a;
+  background: #0f172a;
+  color: #fff;
+  font-weight: 600;
+}
+
 .q .tx {
   font-size: 14.5px;
   font-weight: 600;
@@ -917,6 +945,26 @@ table.t tr:hover td {
 }
 .nav .btn.p:hover {
   background: #1f2937;
+}
+
+/* faixa que separa os blocos no Instrumento */
+.faixabloco {
+  background: var(--surface-2);
+  border-top: 1px solid var(--line-2);
+  border-bottom: 1px solid var(--line);
+  padding: 11px 12px !important;
+  font-size: 13px;
+}
+.faixabloco .etq {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
 /* BLOCO DE CAIXA GERAL: o ultimo bloco nao tem pergunta — e uma caixa alta, porque o
