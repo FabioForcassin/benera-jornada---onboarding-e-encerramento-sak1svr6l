@@ -10,12 +10,11 @@
 // 2. IA PARA A CAIXA DE PROMOÇÃO. Causa medida: o `From` era `noreply@mail.goskip.dev`
 //    (dominio do relay da plataforma) com o nome do projeto, e o Reply-To idem. Isso nao
 //    e sinal de spam — e de remetente desconhecido. A correcao de fundo e mandar pelo
-//    SMTP da propria benera.com.br (dominio com SPF/MX no Microsoft 365, ver
-//    `artefatos`/README), o que tambem exige DKIM publicado. Enquanto isso nao existe,
-//    este arquivo faz o que da pela aplicacao: assunto e remetente com nome humano,
-//    Reply-To com endereco da Benera que alguem responde, texto+HTML, link com o
-//    dominio certo e um aviso claro de "não é propaganda". O que NAO se resolve por
-//    codigo: reputacao de dominio. Isso e DNS e historico de envio.
+//    SMTP da propria benera.com.br (dominio com SPF/MX no Microsoft 365), o que tambem
+//    exige DKIM publicado. Enquanto isso nao existe, este arquivo faz o que da pela
+//    aplicacao: assunto e remetente com nome humano, Reply-To com endereco da Benera que
+//    alguem responde, texto+HTML e um aviso claro de "não é propaganda". O que NAO se
+//    resolve por codigo: reputacao de dominio. Isso e DNS e historico de envio.
 //
 // 3. WHATSAPP. Pedido dele: "deixar possibilidade de gerar link e mandar no WhatsApp".
 //    A rota devolve, por pessoa, o `wa_link` (wa.me com a mensagem pronta) e o link
@@ -25,6 +24,10 @@
 // O QUE O SERVIDOR NUNCA FAZ: mandar WhatsApp sozinho. Nao ha conector de WhatsApp
 // ligado aqui e a regra do dono e clara — envio em massa para terceiro nao sai sem ele
 // aprovar. A rota entrega o link pronto; quem aperta enviar e ele.
+//
+// `enviado` SIGNIFICA "E-MAIL SAIU", nao "a rota respondeu". No modo somente_links ele e
+// false de proposito: marcar true ali fez o painel dizer "1 e-mail enviado" quando nada
+// saiu (achado no teste de 16/12). Quem manda por WhatsApp nao passou pelo e-mail.
 routerAdd(
   'POST',
   '/backend/v1/jornada/projetos/{key}/enviar-links',
@@ -137,7 +140,16 @@ routerAdd(
 
       const link = base + '/f/' + c.getString('codigo_convite')
       const nome = p.getString('nome')
-      const primeiro = nome.split(' ')[0] || nome
+      // NOME EM CAIXA ALTA na planilha vira "Olá, FABIO" no e-mail — parece sistema, nao
+      // pessoa. Aqui normaliza para "Fabio" antes de montar qualquer saudacao.
+      const bonito = function (s) {
+        const t = String(s || '')
+          .trim()
+          .toLowerCase()
+        if (!t) return ''
+        return t.charAt(0).toUpperCase() + t.slice(1)
+      }
+      const primeiro = bonito(nome.split(' ')[0] || nome)
       const empresa = nomeCliente || 'sua empresa'
 
       // ---- mensagem de WhatsApp, pronta para ele enviar
@@ -161,7 +173,7 @@ routerAdd(
           encodeURIComponent(textoWhats)
         : 'https://wa.me/?text=' + encodeURIComponent(textoWhats)
 
-      let ok = true
+      let ok = false
       let erro = ''
       if (!somenteLinks) {
         try {
@@ -179,7 +191,6 @@ routerAdd(
             '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f5f4f0;margin:0;padding:0">' +
             '<tr><td align="center" style="padding:28px 12px">' +
             '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;border:1px solid #e7e5df;font-family:Arial,Helvetica,sans-serif">' +
-            // cabecalho com a marca escrita (sem imagem: imagem bloqueada em metade dos clientes)
             '<tr><td style="padding:26px 32px 0">' +
             '<span style="font-size:15px;font-weight:700;letter-spacing:0.14em;color:' +
             tinta +
@@ -188,7 +199,6 @@ routerAdd(
             cinza +
             ';letter-spacing:0.04em"> &nbsp;Consultoria em RH</span>' +
             '</td></tr>' +
-            // titulo
             '<tr><td style="padding:22px 32px 0">' +
             '<h1 style="margin:0;font-size:22px;line-height:1.3;color:' +
             tinta +
@@ -202,7 +212,6 @@ routerAdd(
             (nomeCliente ? ' · ' + nomeCliente : '') +
             '</p>' +
             '</td></tr>' +
-            // corpo
             '<tr><td style="padding:20px 32px 0">' +
             '<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:' +
             tinta +
@@ -215,7 +224,6 @@ routerAdd(
             '<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:' +
             tinta +
             '">A pesquisa é confidencial e identificada: eu sei quem respondeu, e nada do que você escrever é publicado sem a sua autorização.</p>' +
-            // botao (bulletproof: tabela + padding no <a>)
             '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:' +
             tinta +
             ';border-radius:9px">' +
@@ -232,7 +240,6 @@ routerAdd(
             link +
             '</a></p>' +
             '</td></tr>' +
-            // rodape
             '<tr><td style="padding:26px 32px 28px">' +
             '<hr style="border:0;border-top:1px solid #e7e5df;margin:0 0 16px">' +
             '<p style="margin:0;font-size:13px;line-height:1.6;color:' +
@@ -278,15 +285,16 @@ routerAdd(
             },
           })
           $app.newMailClient().send(msg)
+          ok = true
         } catch (err) {
           ok = false
           erro = String((err && err.message) || err)
         }
       }
 
-      c.set('envio_email', !somenteLinks && ok)
-      c.set('envio_whats', false)
       try {
+        c.set('envio_email', ok)
+        if (!c.getBool('envio_whats')) c.set('envio_whats', false)
         $app.save(c)
       } catch (_) {}
 
