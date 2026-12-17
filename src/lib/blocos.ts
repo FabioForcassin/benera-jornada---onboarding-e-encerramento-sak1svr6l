@@ -48,7 +48,9 @@ export const BLOCOS_ENCERRAMENTO: Bloco[] = [
     intro:
       'Uma pergunta aberta e o espaço para o que não caberia em nota. O que você escrever aqui é o que vira ação.',
     comentario: true,
-    codigos: ['q14', 'q15', 'q16'],
+    // q16 (opt-in de depoimento) saiu do instrumento em 0014 — pedido do dono: a
+    // autorizacao de publicacao ja existe na abertura, como checkbox do convite.
+    codigos: ['q14', 'q15'],
   },
   {
     titulo: 'Feedback geral',
