@@ -10,12 +10,19 @@
  * Os blocos vem de src/lib/blocos.ts (fonte unica, usada tambem pela previa). Duas
  * copias do mesmo desenho divergem — ja aconteceu com a abertura.
  *
- * Regras que continuam valendo: sem login (o token e a credencial), autosave POR ITEM,
- * progresso contando OBRIGATORIAS, NPS em duas fileiras.
+ * Regras que continuam valendo: sem login (o token e a credencial), progresso contando
+ * OBRIGATORIAS, NPS em duas fileiras.
  *
  * "NAO SEI / NAO SE APLICA" (16/12): aparece ao lado da escala quando o item permite.
  * E uma resposta VALIDA — conta como respondida e libera o avanco — mas vai sem nota, e
  * por isso nao entra em nenhuma media. Chutar um numero para poder avancar seria pior.
+ *
+ * SALVAMENTO EM LOTE (16/12, queixa do dono: "o formulario ficava pensando"): antes CADA
+ * clique mandava um POST proprio e TRAVAVA o botao Continuar enquanto ele ia e voltava.
+ * Em rede de cliente (celular, VPN, Outlook aberto) isso vira 1-3 s de espera por
+ * pergunta. Agora as respostas entram numa fila e saem juntas, 500 ms depois da ultima
+ * alteracao; o botao nunca espera. So o ENVIO FINAL espera — ali o servidor precisa de
+ * tudo para fechar a rodada.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -73,6 +80,7 @@ export default function Formulario() {
   const [passo, setPasso] = useState(0)
   const [valores, setValores] = useState<Record<string, Valor>>({})
   const [salvando, setSalvando] = useState(false)
+  const [enviando, setEnviando] = useState(false)
   const [salvo, setSalvo] = useState(false)
   const [concluido, setConcluido] = useState(false)
   const [comecou, setComecou] = useState(false)
@@ -127,42 +135,66 @@ export default function Formulario() {
     }
   }, [token])
 
-  const gravar = useCallback(
-    async (codigo: string, v: Valor) => {
-      if (!token) return
-      setSalvando(true)
-      try {
-        await api(`/public/jornada/${token}`, {
-          metodo: 'POST',
-          corpo: {
-            respostas: [
-              {
-                codigo,
-                // "nao sei / nao se aplica" vai como opcao e SEM escala: o servidor
-                // grava a resposta (conta como respondida) e o motor ignora na media.
-                valor_escala: v.opcao === 'na' ? null : (v.escala ?? null),
-                valor_texto: v.texto ?? '',
-                valor_opcao: v.opcao ?? '',
-              },
-            ],
-            finalizar: false,
-          },
-        })
-        setSalvo(true)
-        if (timer.current) clearTimeout(timer.current)
-        timer.current = setTimeout(() => setSalvo(false), 1800)
-      } catch {
-        setErro('Não conseguimos salvar agora. Sua resposta pode não ter sido gravada.')
-      } finally {
-        setSalvando(false)
+  // ---------------------------------------------------------------- fila de salvamento
+  const fila = useRef<Record<string, Valor>>({})
+  const timerFila = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const enviarFila = useCallback(async (): Promise<boolean> => {
+    if (!token) return true
+    const lote = fila.current
+    fila.current = {}
+    const codigos = Object.keys(lote)
+    if (!codigos.length) return true
+    setSalvando(true)
+    try {
+      await api(`/public/jornada/${token}`, {
+        metodo: 'POST',
+        corpo: {
+          respostas: codigos.map((codigo) => {
+            const v = lote[codigo]
+            return {
+              codigo,
+              // "nao sei / nao se aplica" vai como opcao e SEM escala: o servidor grava a
+              // resposta (conta como respondida) e o motor ignora na media.
+              valor_escala: v.opcao === 'na' ? null : (v.escala ?? null),
+              valor_texto: v.texto ?? '',
+              valor_opcao: v.opcao ?? '',
+            }
+          }),
+          finalizar: false,
+        },
+      })
+      setSalvo(true)
+      if (timer.current) clearTimeout(timer.current)
+      timer.current = setTimeout(() => setSalvo(false), 1800)
+      return true
+    } catch {
+      // o que nao confirmou volta para a fila e tenta de novo no proximo flush
+      for (let i = 0; i < codigos.length; i++) {
+        const k = codigos[i]
+        if (!fila.current[k]) fila.current[k] = lote[k]
       }
+      setErro('Não conseguimos salvar agora — suas respostas continuam aqui, vamos tentar de novo.')
+      return false
+    } finally {
+      setSalvando(false)
+    }
+  }, [token])
+
+  const enfileirar = useCallback(
+    (codigo: string, v: Valor) => {
+      fila.current[codigo] = { ...(fila.current[codigo] || {}), ...v }
+      if (timerFila.current) clearTimeout(timerFila.current)
+      timerFila.current = setTimeout(() => {
+        void enviarFila()
+      }, 500)
     },
-    [token],
+    [enviarFila],
   )
 
   const set = (codigo: string, v: Valor) => {
     setValores((prev) => ({ ...prev, [codigo]: { ...prev[codigo], ...v } }))
-    void gravar(codigo, { ...valores[codigo], ...v })
+    enfileirar(codigo, v)
   }
 
   const recarregarItens = useCallback(async () => {
@@ -201,7 +233,7 @@ export default function Formulario() {
     window.scrollTo({ top: 0 })
   }
 
-  const avancar = async () => {
+  const avancar = () => {
     if (!token || !blocoAtual) return
     const faltam = faltamNoBloco(blocoAtual.itens || [])
     if (faltam.length > 0) {
@@ -213,12 +245,30 @@ export default function Formulario() {
       return
     }
     setErro(null)
+    // empurra a fila antes de virar a pagina: se ele avancar rapido, nada se perde
+    if (timerFila.current) clearTimeout(timerFila.current)
+    void enviarFila()
+
     if (passo < blocos.length - 1) {
       setPasso(passo + 1)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    setSalvando(true)
+    void enviarTudo()
+  }
+
+  const enviarTudo = async () => {
+    if (!token) return
+    setEnviando(true)
+    setErro(null)
+    // fecha a fila antes de pedir o encerramento, senao o servidor fecha sem o ultimo item
+    if (timerFila.current) clearTimeout(timerFila.current)
+    const ok = await enviarFila()
+    if (!ok) {
+      setEnviando(false)
+      setErro('Não conseguimos enviar. Verifique a conexão e toque em Enviar respostas novamente.')
+      return
+    }
     try {
       const respostas = Object.entries(valores)
         .filter(([, v]) => preenchido(v))
@@ -240,7 +290,7 @@ export default function Formulario() {
     } catch {
       setErro('Não conseguimos enviar agora. Tente novamente em instantes.')
     } finally {
-      setSalvando(false)
+      setEnviando(false)
     }
   }
 
@@ -380,7 +430,7 @@ export default function Formulario() {
                     [CODIGO_CAIXA_GERAL]: { texto: e.target.value },
                   }))
                 }
-                onBlur={(e) => void gravar(CODIGO_CAIXA_GERAL, { texto: e.target.value })}
+                onBlur={(e) => enfileirar(CODIGO_CAIXA_GERAL, { texto: e.target.value })}
               />
               <p className="muted small" style={{ marginTop: 8 }}>
                 Campo opcional. O que você escrever aqui vai direto para o sócio responsável.
@@ -455,11 +505,11 @@ export default function Formulario() {
                                 (v.escala === n ? 'on ' : '') +
                                 (n <= 6 ? 'detr' : n >= 9 ? 'prom' : '')
                               }
-                              onClick={async () => {
+                              onClick={() => {
+                                // o NPS esconde/mostra o motivo (q02b): recarrega os itens
+                                // para a condicional refletir, sem travar o clique.
                                 set(item.codigo, { escala: n })
-                                await gravar(item.codigo, { escala: n })
-                                setValores((prev) => ({ ...prev, [item.codigo]: { escala: n } }))
-                                await recarregarItens()
+                                setTimeout(() => void recarregarItens(), 700)
                               }}
                             >
                               {n}
@@ -498,7 +548,7 @@ export default function Formulario() {
                         onChange={(e) =>
                           setValores((p) => ({ ...p, [item.codigo]: { texto: e.target.value } }))
                         }
-                        onBlur={(e) => void gravar(item.codigo, { texto: e.target.value })}
+                        onBlur={(e) => enfileirar(item.codigo, { texto: e.target.value })}
                       />
                     )}
                   </div>
@@ -528,7 +578,7 @@ export default function Formulario() {
                 onChange={(e) =>
                   setValores((p) => ({ ...p, [codComentario]: { texto: e.target.value } }))
                 }
-                onBlur={(e) => void gravar(codComentario, { texto: e.target.value })}
+                onBlur={(e) => enfileirar(codComentario, { texto: e.target.value })}
               />
             </div>
           )}
@@ -549,6 +599,7 @@ export default function Formulario() {
               </button>
             )}
             <span className="sp" />
+            {/* o selo é informativo, nunca bloqueante — some sozinho */}
             {salvando && <span className="saved">salvando…</span>}
             {salvo && !salvando && <span className="saved">✓ salvo</span>}
             {obrigNoBloco > 0 && (
@@ -556,8 +607,8 @@ export default function Formulario() {
                 {okNoBloco} de {obrigNoBloco} obrigatórias
               </span>
             )}
-            <button className="btn p" onClick={() => void avancar()} disabled={salvando}>
-              {ehUltimo ? 'Enviar respostas' : 'Continuar'}
+            <button className="btn p" onClick={avancar} disabled={enviando}>
+              {enviando ? 'Enviando…' : ehUltimo ? 'Enviar respostas' : 'Continuar'}
             </button>
           </div>
         </div>

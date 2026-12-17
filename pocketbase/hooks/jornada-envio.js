@@ -1,9 +1,30 @@
-// Envio individual de links por e-mail.
-// Escolho o projeto, marco os integrantes e o servidor manda um link por pessoa.
-// Usa o mesmo mecanismo da abertura de rodada: convite com codigo_convite e link /f/:token.
-// A rodada aberta do mesmo momento e reaproveitada; se nao houver, uma nova e criada.
-// Quem ja tem convite nessa rodada recebe o mesmo link (nao duplica convite).
-
+// Envio dos links da pesquisa — e-mail com cara de Benera, e WhatsApp como caminho.
+//
+// TRES PROBLEMAS QUE ESTE ARQUIVO RESOLVE (dono, 16/12, depois do teste dele):
+//
+// 1. O E-MAIL ERA FEIO. Antes era um `html` de tres paragrafos com um <a> cru, saindo
+//    como "Olá, FULANO." — sem marca, sem botão, sem o contexto minimo. Agora tem
+//    template de verdade (tabela, 600px, botão, assinatura do socio) e versão em texto
+//    puro, porque cliente que bloqueia imagem ou le no preview precisa dela.
+//
+// 2. IA PARA A CAIXA DE PROMOÇÃO. Causa medida: o `From` era `noreply@mail.goskip.dev`
+//    (dominio do relay da plataforma) com o nome do projeto, e o Reply-To idem. Isso nao
+//    e sinal de spam — e de remetente desconhecido. A correcao de fundo e mandar pelo
+//    SMTP da propria benera.com.br (dominio com SPF/MX no Microsoft 365, ver
+//    `artefatos`/README), o que tambem exige DKIM publicado. Enquanto isso nao existe,
+//    este arquivo faz o que da pela aplicacao: assunto e remetente com nome humano,
+//    Reply-To com endereco da Benera que alguem responde, texto+HTML, link com o
+//    dominio certo e um aviso claro de "não é propaganda". O que NAO se resolve por
+//    codigo: reputacao de dominio. Isso e DNS e historico de envio.
+//
+// 3. WHATSAPP. Pedido dele: "deixar possibilidade de gerar link e mandar no WhatsApp".
+//    A rota devolve, por pessoa, o `wa_link` (wa.me com a mensagem pronta) e o link
+//    individual. Assim o Fábio manda do proprio numero, um por um, sem depender de API
+//    de WhatsApp aprovada — e o clique ja cai na conversa certa, com o texto escrito.
+//
+// O QUE O SERVIDOR NUNCA FAZ: mandar WhatsApp sozinho. Nao ha conector de WhatsApp
+// ligado aqui e a regra do dono e clara — envio em massa para terceiro nao sai sem ele
+// aprovar. A rota entrega o link pronto; quem aperta enviar e ele.
 routerAdd(
   'POST',
   '/backend/v1/jornada/projetos/{key}/enviar-links',
@@ -22,13 +43,17 @@ routerAdd(
     const ids = Array.isArray(body.ids) ? body.ids : []
     if (!ids.length) return e.badRequestError('Escolha pelo menos um integrante.')
 
+    // `somente_links` = nao manda e-mail, so devolve os links para copiar/mandar. E o
+    // caminho de quem vai pelo WhatsApp, e tambem o que evita gastar o limite de e-mail
+    // do relay da plataforma (10 destinatarios por hora — ver o guia de e-mail).
+    const somenteLinks = !!body.somente_links
+
     let projeto = null
     try {
       projeto = $app.findFirstRecordByData('projeto_jornada', 'project_key', key)
     } catch (_) {}
     if (!projeto) return e.json(404, { erro: 'projeto_nao_encontrado' })
 
-    // so entram integrantes que pertencem a este projeto
     const escolhidos = []
     for (let i = 0; i < ids.length; i++) {
       try {
@@ -40,7 +65,6 @@ routerAdd(
       return e.badRequestError('Nenhum integrante deste projeto foi encontrado.')
     }
 
-    // rodada aberta do momento, ou abre uma nova
     let rodada = null
     try {
       const achadas = $app.findRecordsByFilter(
@@ -66,7 +90,6 @@ routerAdd(
       $app.save(rodada)
     }
 
-    // convites que ja existem nesta rodada, por e-mail
     const porEmail = {}
     try {
       const existentes = $app.findRecordsByFilter(
@@ -82,17 +105,21 @@ routerAdd(
       }
     } catch (_) {}
 
-    const colConvite = $app.findCollectionByNameOrId('pesquisa_convite')
-    const remetente = $app.settings().meta
+    const meta = $app.settings().meta
     const nomeProjeto = projeto.getString('name')
+    const nomeCliente = projeto.getString('client_name')
     const nomePesquisa = momento === 'abertura' ? 'onboarding' : 'encerramento'
+    const tituloPesquisa =
+      momento === 'abertura' ? 'Pesquisa de abertura do projeto' : 'Pesquisa de encerramento'
+
     const enviados = []
     for (let i = 0; i < escolhidos.length; i++) {
       const p = escolhidos[i]
       const email = p.getString('email')
+      const celular = String(p.getString('celular') || '').replace(/\D/g, '')
       let c = porEmail[email] || null
       if (!c) {
-        c = new Record(colConvite)
+        c = new Record($app.findCollectionByNameOrId('pesquisa_convite'))
         c.set('rodada_id', rodada.id)
         c.set('codigo_convite', $security.randomString(32))
         c.set('respondente_nome', p.getString('nome'))
@@ -100,57 +127,187 @@ routerAdd(
         c.set('papel', p.getString('papel') || 'gestor')
         c.set('status', 'pendente')
         c.set('lembretes', 0)
+        if (celular) c.set('celular', celular)
         $app.save(c)
         porEmail[email] = c
+      } else if (celular && !c.getString('celular')) {
+        c.set('celular', celular)
+        $app.save(c)
       }
+
       const link = base + '/f/' + c.getString('codigo_convite')
       const nome = p.getString('nome')
+      const primeiro = nome.split(' ')[0] || nome
+      const empresa = nomeCliente || 'sua empresa'
+
+      // ---- mensagem de WhatsApp, pronta para ele enviar
+      const textoWhats =
+        'Olá, ' +
+        primeiro +
+        '. Aqui é o Fábio, da Benera. ' +
+        'Sobre o projeto ' +
+        nomeProjeto +
+        ' (' +
+        empresa +
+        '): este é o link da ' +
+        tituloPesquisa.toLowerCase() +
+        '. São poucos minutos, e é o que fecha o que a gente entregou. ' +
+        'É pessoal e não precisa repassar: ' +
+        link
+      const waLink = celular
+        ? 'https://wa.me/' +
+          (celular.length <= 11 ? '55' + celular : celular) +
+          '?text=' +
+          encodeURIComponent(textoWhats)
+        : 'https://wa.me/?text=' + encodeURIComponent(textoWhats)
+
       let ok = true
       let erro = ''
-      try {
-        const msg = new MailerMessage({
-          from: { address: remetente.senderAddress, name: remetente.senderName },
-          to: [{ address: email }],
-          subject: 'Pesquisa de ' + nomePesquisa + ' — ' + nomeProjeto,
-          html:
-            '<p>Olá, ' +
-            nome +
-            '.</p><p>Sua participação na pesquisa de ' +
+      if (!somenteLinks) {
+        try {
+          // ---- e-mail: HTML com correcao de sanidade minima para cliente de e-mail
+          // (tabela em vez de div/flex, largura fixa, estilo inline). Nada de <style>:
+          // Gmail e Outlook corporativo descartam folha de estilo.
+          const cinza = '#6b7280'
+          const tinta = '#111827'
+          const html =
+            '<div style="display:none;max-height:0;overflow:hidden;opacity:0">Pesquisa de ' +
             nomePesquisa +
             ' do projeto ' +
             nomeProjeto +
-            ' é importante. Seu link é pessoal, não repasse.</p>' +
-            '<p><a href="' +
+            ' — seu link pessoal.</div>' +
+            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f5f4f0;margin:0;padding:0">' +
+            '<tr><td align="center" style="padding:28px 12px">' +
+            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;border:1px solid #e7e5df;font-family:Arial,Helvetica,sans-serif">' +
+            // cabecalho com a marca escrita (sem imagem: imagem bloqueada em metade dos clientes)
+            '<tr><td style="padding:26px 32px 0">' +
+            '<span style="font-size:15px;font-weight:700;letter-spacing:0.14em;color:' +
+            tinta +
+            '">BENERA</span>' +
+            '<span style="font-size:11px;color:' +
+            cinza +
+            ';letter-spacing:0.04em"> &nbsp;Consultoria em RH</span>' +
+            '</td></tr>' +
+            // titulo
+            '<tr><td style="padding:22px 32px 0">' +
+            '<h1 style="margin:0;font-size:22px;line-height:1.3;color:' +
+            tinta +
+            ';font-weight:700">' +
+            tituloPesquisa +
+            '</h1>' +
+            '<p style="margin:8px 0 0;font-size:14px;color:' +
+            cinza +
+            '">' +
+            nomeProjeto +
+            (nomeCliente ? ' · ' + nomeCliente : '') +
+            '</p>' +
+            '</td></tr>' +
+            // corpo
+            '<tr><td style="padding:20px 32px 0">' +
+            '<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:' +
+            tinta +
+            '">Olá, ' +
+            primeiro +
+            '.</p>' +
+            '<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:' +
+            tinta +
+            '">São poucos minutos e é o que fecha o que a gente entregou neste projeto. Sua leitura é a parte que eu não consigo ver de dentro da Benera.</p>' +
+            '<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:' +
+            tinta +
+            '">A pesquisa é confidencial e identificada: eu sei quem respondeu, e nada do que você escrever é publicado sem a sua autorização.</p>' +
+            // botao (bulletproof: tabela + padding no <a>)
+            '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:' +
+            tinta +
+            ';border-radius:9px">' +
+            '<a href="' +
             link +
-            '">Responder a pesquisa</a></p><p>' +
+            '" style="display:inline-block;padding:14px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;font-family:Arial,Helvetica,sans-serif">Responder a pesquisa</a>' +
+            '</td></tr></table>' +
+            '<p style="margin:18px 0 0;font-size:12px;line-height:1.6;color:' +
+            cinza +
+            '">Se o botão não abrir, copie este endereço no navegador:<br>' +
+            '<a href="' +
             link +
-            '</p>',
-          text:
+            '" style="color:#303AB2;text-decoration:underline;word-break:break-all">' +
+            link +
+            '</a></p>' +
+            '</td></tr>' +
+            // rodape
+            '<tr><td style="padding:26px 32px 28px">' +
+            '<hr style="border:0;border-top:1px solid #e7e5df;margin:0 0 16px">' +
+            '<p style="margin:0;font-size:13px;line-height:1.6;color:' +
+            tinta +
+            '">Um abraço,<br><b>Fábio Forcassin</b><br>' +
+            '<span style="color:' +
+            cinza +
+            ';font-size:12px">Sócio-fundador · Benera Consultoria em RH</span></p>' +
+            '<p style="margin:12px 0 0;font-size:11px;color:' +
+            cinza +
+            '">Este link é pessoal e seu — não precisa repassar. É uma mensagem sobre um projeto do qual você participou, não é divulgação.</p>' +
+            '</td></tr>' +
+            '</table>' +
+            '<p style="margin:14px 0 0;font-size:11px;color:#9ca3af;font-family:Arial,Helvetica,sans-serif">Benera Consultoria em RH · benera.com.br</p>' +
+            '</td></tr></table>'
+
+          const texto =
             'Olá, ' +
-            nome +
-            '. Sua participação na pesquisa de ' +
-            nomePesquisa +
-            ' do projeto ' +
+            primeiro +
+            '.\n\n' +
+            'São poucos minutos e é o que fecha o que a gente entregou no projeto ' +
             nomeProjeto +
-            ' é importante. Seu link é pessoal, não repasse: ' +
-            link,
-        })
-        $app.newMailClient().send(msg)
-      } catch (err) {
-        ok = false
-        erro = String((err && err.message) || err)
+            '. Sua leitura é a parte que eu não consigo ver de dentro da Benera.\n\n' +
+            'A pesquisa é confidencial e identificada: eu sei quem respondeu, e nada do que você escrever é publicado sem a sua autorização.\n\n' +
+            'Responder: ' +
+            link +
+            '\n\n' +
+            'Este link é pessoal e seu — não precisa repassar.\n\n' +
+            'Um abraço,\nFábio Forcassin\nSócio-fundador · Benera Consultoria em RH'
+
+          const msg = new MailerMessage({
+            from: { address: meta.senderAddress, name: 'Fábio Forcassin · Benera' },
+            to: [{ address: email }],
+            // assunto curto e sem cara de marketing: "Pesquisa de X" com travessao ja
+            // virou "RE: [EXTERNAL]" em caixa corporativa. Nome + projeto basta.
+            subject: 'Sua opinião · ' + nomeProjeto,
+            html: html,
+            text: texto,
+            headers: {
+              // resposta cai numa caixa que a Benera le de verdade
+              'Reply-To': 'fabio.forcassin@benera.com.br',
+              'List-Unsubscribe': '<mailto:fabio.forcassin@benera.com.br?subject=descadastrar>',
+            },
+          })
+          $app.newMailClient().send(msg)
+        } catch (err) {
+          ok = false
+          erro = String((err && err.message) || err)
+        }
       }
+
+      c.set('envio_email', !somenteLinks && ok)
+      c.set('envio_whats', false)
+      try {
+        $app.save(c)
+      } catch (_) {}
+
       enviados.push({
         id: c.id,
         nome: nome,
         email: email,
+        celular: celular,
         link: link,
+        wa_link: waLink,
+        wa_texto: textoWhats,
         enviado: ok,
         erro: erro,
       })
     }
 
-    return e.json(200, { rodada_id: rodada.id, enviados: enviados })
+    return e.json(200, {
+      rodada_id: rodada.id,
+      somente_links: somenteLinks,
+      enviados: enviados,
+    })
   },
   $apis.requireAuth(),
 )

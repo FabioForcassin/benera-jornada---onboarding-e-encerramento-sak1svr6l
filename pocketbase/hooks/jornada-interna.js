@@ -169,6 +169,7 @@ routerAdd(
         nome: r.getString('nome'),
         email: r.getString('email'),
         cargo: r.getString('cargo'),
+        celular: r.getString('celular'),
         papel: r.getString('papel'),
         ativo: r.getBool('ativo'),
       })
@@ -210,6 +211,7 @@ routerAdd(
     rec.set('nome', nome)
     rec.set('email', email)
     rec.set('cargo', String(body.cargo || ''))
+    rec.set('celular', String(body.celular || '').replace(/\D/g, ''))
     const papel = String(body.papel || 'gestor')
     if (['sponsor', 'gestor', 'usuario'].indexOf(papel) < 0) {
       return e.badRequestError('papel deve ser sponsor, gestor ou usuario.')

@@ -36,6 +36,7 @@ interface Interlocutor {
   email: string
   papel: string
   cargo?: string
+  celular?: string
 }
 
 interface Link {
@@ -59,7 +60,13 @@ export default function Projetos({ ir }: { ir: (r: string) => void }) {
   // detalhe
   const [chave, setChave] = useState<string | null>(null)
   const [inter, setInter] = useState<Interlocutor[]>([])
-  const [novoInter, setNovoInter] = useState({ nome: '', email: '', cargo: '', papel: 'sponsor' })
+  const [novoInter, setNovoInter] = useState({
+    nome: '',
+    email: '',
+    celular: '',
+    cargo: '',
+    papel: 'sponsor',
+  })
   const [links, setLinks] = useState<Link[]>([])
   const [copiado, setCopiado] = useState('')
 
@@ -149,7 +156,7 @@ export default function Projetos({ ir }: { ir: (r: string) => void }) {
         metodo: 'POST',
         corpo: novoInter,
       })
-      setNovoInter({ nome: '', email: '', cargo: '', papel: 'sponsor' })
+      setNovoInter({ nome: '', email: '', celular: '', cargo: '', papel: 'sponsor' })
       await abrir(chave)
     } catch (e) {
       setErro('Não foi possível adicionar. ' + (e as Error).message)
@@ -368,6 +375,14 @@ export default function Projetos({ ir }: { ir: (r: string) => void }) {
               <input
                 value={novoInter.cargo}
                 onChange={(e) => setNovoInter({ ...novoInter, cargo: e.target.value })}
+              />
+            </label>
+            <label className="f" style={{ margin: 0 }}>
+              <span>Celular</span>
+              <input
+                value={novoInter.celular}
+                placeholder="(11) 99999-9999"
+                onChange={(e) => setNovoInter({ ...novoInter, celular: e.target.value })}
               />
             </label>
             <label className="f" style={{ margin: 0 }}>
