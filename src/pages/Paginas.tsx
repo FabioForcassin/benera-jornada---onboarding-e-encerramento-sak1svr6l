@@ -7,6 +7,12 @@
  *  1. A abertura vem de components/Abertura — antes era uma copia e ficou mostrando o
  *     desenho velho depois que o link real mudou.
  *  2. Os blocos vem de lib/blocos.ts, pelo mesmo motivo: copia divergindo.
+ *
+ * TERCEIRA LICAO, A MAIS CARA (16/12, fim do dia): o botao "nao sei / nao se aplica"
+ * entrou no formulario real e NAO entrou aqui. O dono abriu a previa, nao viu o botao e
+ * concluiu que a entrega nao existia. Previa e link real nao podem divergir — se a peca
+ * aparece nos dois, ela mora num lugar so. Enquanto a escala nao for componente, toda
+ * mudanca no formulario tem de ser repetida aqui no mesmo commit.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '@/lib/api'
@@ -23,6 +29,8 @@ interface Item {
   rotulo_1: string
   rotulo_5: string
   obrigatoria: boolean
+  permite_na?: boolean
+  rotulo_na?: string
   condicional: string
   ordem: number
 }
@@ -228,8 +236,14 @@ export default function Paginas() {
                                   <span>{it.rotulo_5}</span>
                                 </div>
                               )}
+                              {it.permite_na && (
+                                <button type="button" className="na" style={{ cursor: 'default' }}>
+                                  {it.rotulo_na || 'Não sei / não se aplica'}
+                                </button>
+                              )}
                             </div>
                           )}
+
                           {it.tipo === 'escala10' && (
                             <>
                               <div className="esc10">
@@ -245,6 +259,7 @@ export default function Paginas() {
                               </div>
                             </>
                           )}
+
                           {it.tipo === 'opcao' && (
                             <div className="opts">
                               {(it.opcoes || '')
@@ -257,6 +272,7 @@ export default function Paginas() {
                                 ))}
                             </div>
                           )}
+
                           {it.tipo === 'texto' && (
                             <textarea
                               placeholder="Escreva aqui…"

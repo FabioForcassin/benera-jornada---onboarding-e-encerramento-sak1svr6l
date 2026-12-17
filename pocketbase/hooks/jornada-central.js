@@ -160,6 +160,10 @@ routerAdd(
 // ---------------------------------------------------------------- PAGINAS
 // A mesma logica de itens do formulario publico, mas para PREVIA: nao cria rodada,
 // nao grava nada, nao consome convite. O dono ve o que o cliente vai receber.
+//
+// A PREVIA TEM DE DEVOLVER OS MESMOS CAMPOS DO FORMULARIO REAL. Em 16/12 ela nao
+// devolvia `permite_na` e a tela de previa nunca desenhou o botao "nao sei" que o
+// formulario ja tinha — o dono aprovou vendo uma peca e o cliente recebeu outra.
 routerAdd(
   'GET',
   '/backend/v1/jornada/previa/{momento}/{papel}',
@@ -202,6 +206,9 @@ routerAdd(
         rotulo_1: it.getString('rotulo_1'),
         rotulo_5: it.getString('rotulo_5'),
         obrigatoria: it.getBool('obrigatoria'),
+        invertida: it.getBool('invertida'),
+        permite_na: it.getBool('permite_na'),
+        rotulo_na: it.getString('rotulo_na'),
         condicional: it.getString('condicional'),
         ordem: it.getInt('ordem'),
       })
